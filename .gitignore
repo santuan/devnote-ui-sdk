@@ -1,0 +1,35 @@
+node_modules
+.output
+dist
+.tanstack
+*.tsbuildinfo
+.DS_Store
+.env
+
+# Skills tooling: installed per machine, not part of the app.
+.agents/
+.atl/
+skills-lock.json
+
+# ODD task documents: local planning notes, not part of the app.
+odd/
+
+# Wails desktop build output. The embed target is `dist/client` (already
+# ignored); `build/bin` holds the compiled executables and any installer.
+build/bin/
+wailsjs/
+# Wails writes this hash beside the frontend directory (the repo root here) to
+# decide whether `frontend:install` must run again.
+package.json.md5
+
+# pnpm is the package manager; a bun lockfile would let someone install a different tree.
+bun.lock
+bun.lockb
+
+# Playwright
+playwright-report/
+test-results/
+blob-report/
+
+# Generated demo clips.
+demo/

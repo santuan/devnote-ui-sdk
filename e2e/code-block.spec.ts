@@ -1,0 +1,149 @@
+import { expect, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { createNote } from './notes'
+
+// The code block is a node view with a title, a copy control and a language
+// control, and the highlighting is a ProseMirror decoration, so only a browser
+// proves the attributes, the controls and the painted classes are wired to each
+// other.
+
+async function openCodeBlock(page: Page, name: string) {
+  await page.goto('/')
+  await expect(page.locator('.pane-empty')).toBeVisible()
+  await createNote(page, name)
+
+  const editor = page.locator('.ProseMirror')
+  await expect(editor).toBeVisible()
+  await editor.click()
+  await editor.click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Paragraph' }).click()
+  await page.getByRole('menuitem', { name: 'Code block' }).click()
+  return editor
+}
+
+test('a code block takes its title, its language and copies its text', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  const editor = await openCodeBlock(page, 'Code note')
+  await page.keyboard.type('const answer = 42')
+
+  const block = editor.locator('.code-block')
+  await expect(block).toBeVisible()
+  const [blockBox, surfaceBox] = await Promise.all([
+    block.boundingBox(),
+    page.locator('.editor-surface').boundingBox(),
+  ])
+  expect(blockBox!.x - surfaceBox!.x).toBe(16)
+  expect(surfaceBox!.x + surfaceBox!.width - (blockBox!.x + blockBox!.width)).toBe(16)
+  const language = block.getByRole('combobox', { name: 'Code block language' })
+  await expect(language).toHaveValue('Plain text')
+
+  const title = block.getByRole('textbox', { name: 'Code block file name' })
+  const extension = block.locator('.code-block-extension')
+  await expect(title).toHaveAttribute('placeholder', 'snippet')
+  await expect(extension).toHaveText('.txt')
+
+  await title.click()
+  await title.pressSequentially('main')
+  await title.press('Enter')
+  await expect(title).toHaveValue('main')
+  await expect(extension).toHaveText('.txt')
+  // The title is a control, never document content.
+  await expect(block.locator('pre code')).toHaveText('const answer = 42')
+
+  await language.click()
+  await page.getByRole('option', { name: 'TypeScript', exact: true }).click()
+  await expect(extension).toHaveText('.ts')
+  await expect(title).toHaveValue('main')
+  await expect(language).toHaveValue('TypeScript')
+
+  await expect(block.locator('.th-keyword').filter({ hasText: 'const' })).toHaveText('const')
+  await expect(block.locator('.th-number')).toHaveText('42')
+
+  // The code sits on the block's plane: ui-sdk's `code` chip paints a muted fill
+  // and its own padding, and neither may reach inside a block.
+  const code = block.locator('pre code')
+  await expect
+    .poll(() => code.evaluate((element) => getComputedStyle(element).backgroundColor))
+    .toBe('rgba(0, 0, 0, 0)')
+  await expect
+    .poll(() => code.evaluate((element) => getComputedStyle(element).paddingLeft))
+    .toBe('0px')
+
+  const copy = block.getByRole('button', { name: 'Copy code' })
+  const copyControl = block.locator('.code-block-copy')
+  await expect(copyControl.locator('svg path')).toHaveAttribute('d', 'M13 4H4v9')
+  await copy.click()
+  await expect(copyControl).toHaveAttribute('data-copied', '')
+  await expect(copyControl.locator('svg path')).toHaveAttribute('d', 'M20 6 9 17l-5-5')
+  await expect
+    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .toBe('const answer = 42')
+  // The press took the focus; the block has it again for the next keystroke.
+  await expect(editor).toBeFocused()
+})
+
+test('the language control filters as it is typed, and types into itself', async ({ page }) => {
+  const editor = await openCodeBlock(page, 'Typed language note')
+  await page.keyboard.type('const answer = 42')
+
+  const block = editor.locator('.code-block')
+  const language = block.getByRole('combobox', { name: 'Code block language' })
+  const title = block.getByRole('textbox', { name: 'Code block file name' })
+  const extension = block.locator('.code-block-extension')
+
+  await title.click()
+  await title.pressSequentially('main')
+  await title.press('Enter')
+  await expect(title).toHaveValue('main')
+
+  await language.click()
+  await language.pressSequentially('Type')
+  await expect(page.getByRole('option', { name: 'TypeScript', exact: true })).toBeVisible()
+  await expect(page.getByRole('option', { name: 'Plain text', exact: true })).toHaveCount(0)
+
+  await language.press('Enter')
+  await expect(extension).toHaveText('.ts')
+  await expect(language).toHaveValue('TypeScript')
+  await expect(title).toHaveValue('main')
+  // The keystrokes filtered a control inside the header; none of them reached
+  // the document.
+  await expect(block.locator('pre code')).toHaveText('const answer = 42')
+  await expect(editor).toBeFocused()
+})
+
+test('a long code block keeps its header in view while it scrolls', async ({ page }) => {
+  const editor = await openCodeBlock(page, 'Long code note')
+  for (let line = 0; line < 40; line += 1) {
+    await page.keyboard.type(`line ${line}`)
+    await page.keyboard.press('Enter')
+  }
+
+  const block = editor.locator('.code-block')
+  const header = block.locator('.code-block-header')
+  await expect(block).toBeVisible()
+
+  // Scroll until the block's own top is well above the editor's viewport, so the
+  // header is no longer where it was laid out.
+  const surface = page.locator('.editor-surface')
+  await surface.evaluate((element) => {
+    const top = element.querySelector('.code-block')?.getBoundingClientRect().top ?? 0
+    element.scrollTop += top - element.getBoundingClientRect().top + 200
+  })
+
+  // The header stays pinned to the top of the editor's scrollport instead of
+  // leaving the view with the code under it.
+  await expect
+    .poll(async () => {
+      const box = await header.boundingBox()
+      const view = await surface.boundingBox()
+      if (!box || !view) return null
+      return Math.round(box.y - view.y)
+    })
+    .toBe(0)
+  await expect
+    .poll(() => surface.evaluate((element) => element.scrollTop))
+    .toBeGreaterThan(200)
+})

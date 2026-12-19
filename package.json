@@ -1,0 +1,49 @@
+{
+  "name": "devnote-ui-sdk",
+  "private": true,
+  "packageManager": "pnpm@12.10.1",
+  "type": "module",
+  "version": "0.1.0",
+  "sideEffects": false,
+  "scripts": {
+    "dev": "vite dev",
+    "build": "vite build && tsc --noEmit && node scripts/pwa.mjs",
+    "build:wails": "pnpm build && node scripts/wails-dist.mjs",
+    "preview": "vite preview",
+    "start": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@journeyapps/wa-sqlite": "^2.0.11",
+    "@solidjs/web": "2.0.5",
+    "@tanstack/browser-db-sqlite-persistence": "^1.0.0-rc.1.7",
+    "@tanstack/db": "1.0.0-rc.1.7",
+    "@tanstack/highlight": "1.2.12",
+    "@tanstack/solid-hotkeys": "^0.36.0",
+    "@tanstack/solid-router": "2.0.0-rc.12",
+    "@tanstack/solid-start": "2.0.0-rc.12",
+    "@tiptap/core": "3.35.2",
+    "@tiptap/extension-code-block": "3.35.2",
+    "@tiptap/extension-image": "3.35.2",
+    "@tiptap/extension-table": "3.35.2",
+    "@tiptap/markdown": "3.35.2",
+    "@tiptap/pm": "3.35.2",
+    "@tiptap/starter-kit": "3.35.2",
+    "@ui-sdk/core": "0.1.0-beta.25",
+    "@ui-sdk/solid": "0.1.0-beta.25",
+    "fflate": "^0.8.4",
+    "solid-js": "2.0.5"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@solidjs/vite-plugin": "3.0.1",
+    "@tanstack/oracles": "^0.0.1",
+    "@types/node": "^22.5.4",
+    "fast-check": "^4.11.0",
+    "typescript": "^5.9.0",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}

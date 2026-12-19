@@ -1,0 +1,19 @@
+packages: []
+
+# Supply chain: a version must be published for a day before pnpm installs it,
+# transitive dependencies included. This pins pnpm's current default so a future
+# release that lowers it cannot weaken the policy silently.
+#
+# Why a day and not more: the strictest window this dependency set passes today
+# is bounded by @babel/*@7.29.18, published 2026-12-08T19:12Z — about 32 hours
+# old. Raising this breaks `pnpm install` until those packages age, and adding a
+# fresh dependency will fail the install on purpose; that is the policy working.
+minimumReleaseAge: 1440
+
+# 2026-12-10: @ui-sdk/solid 0.1.0-beta.25 fixes the RUN_WITH_ANCESTOR_OWNER
+# warning by creating its part owners up front (dist/use-primitive.js), but it
+# was published the same day and does not clear the cutoff above. Scoped to the
+# two @ui-sdk packages we pin together; everything else keeps the full window.
+minimumReleaseAgeExclude:
+  - '@ui-sdk/solid'
+  - '@ui-sdk/core'

@@ -1,0 +1,402 @@
+import type { MessageKey } from './en'
+import type { I18nParams, Message } from './messages'
+
+export const es: Record<MessageKey, Message> = {
+  'app.loadingNotes': 'Cargando notas…',
+  'app.workspace': 'Espacio de trabajo',
+  'app.notesSidebar': 'Notas',
+  'app.notePane': 'Panel de nota',
+  'app.newNote': 'Nueva nota',
+  'app.searchNotes': 'Buscar notas',
+  'app.settings': 'Configuración',
+
+  'status.word.idle': 'inactivo',
+  'status.word.loading': 'cargando',
+  'status.word.ready': 'listo',
+  'status.word.error': 'error',
+  'status.word.crashed': 'caído',
+  'status.word.cleanedUp': 'cerrado',
+  'status.meaning.idle': 'El almacén de notas aún no se ha iniciado.',
+  'status.meaning.loading': 'Tus notas aún se están cargando desde este navegador.',
+  'status.meaning.ready': 'Tus notas están cargadas desde este navegador.',
+  'status.meaning.error': 'El almacén de notas no pudo cargar tus notas.',
+  'status.meaning.crashed': 'El almacén de notas se detuvo y necesita recargarse.',
+  'status.meaning.cleanedUp': 'El almacén de notas está cerrado.',
+  'status.meaning.unknown': (p: I18nParams) => `El almacén de notas está ${p.status}.`,
+
+  'panel.tab.all': 'Todas las notas',
+  'panel.tab.pinned': 'Notas fijadas',
+  'panel.identity': 'Panel de notas',
+  'panel.hide': 'Ocultar panel de notas',
+  'panel.show': 'Mostrar panel de notas',
+  'panel.newFolder': 'Nueva carpeta',
+  'panel.close': 'Cerrar panel de notas',
+  'panel.exitFocus': 'Salir del modo enfoque',
+  'panel.resizeSidebar': 'Cambiar el ancho de la barra lateral',
+  'panel.noteUnit': (p: I18nParams) => (Number(p.count) === 1 ? 'nota' : 'notas'),
+  'panel.deleteFailure': (p: I18nParams) =>
+    `No se pudo eliminar «${p.title}». La nota sigue aquí.`,
+  'panel.noPinned':
+    'Aún no hay notas fijadas. Pulsa el alfiler de una nota para conservarla aquí.',
+  'panel.noteListAria': 'Lista de notas',
+  'panel.rowStateActive': 'Abierta en el panel activo',
+  'panel.rowStateOpen': 'Abierta en un panel',
+
+  'action.cancel': 'Cancelar',
+  'action.delete': 'Eliminar',
+  'action.rename': 'Renombrar',
+  'action.open': 'Abrir',
+  'action.showInExplorer': 'Mostrar en el explorador de archivos',
+  'action.close': 'Cerrar',
+  'action.undo': 'Deshacer',
+
+  'folder.renameLabel': (p: I18nParams) => `Renombrar ${p.name}`,
+  'folder.collapse': (p: I18nParams) => `Contraer ${p.name}`,
+  'folder.expand': (p: I18nParams) => `Expandir ${p.name}`,
+  'folder.newSubfolder': 'Nueva subcarpeta',
+  'folder.openAll': 'Abrir todas en este panel',
+  'folder.root': 'Raíz',
+  'folder.untitled': 'Carpeta sin título',
+  'folder.deleteTitle': (p: I18nParams) => `¿Eliminar la carpeta «${p.name}»?`,
+  'folder.deleteDescription':
+    'Sus notas y carpetas suben un nivel. No se elimina ninguna nota.',
+  'folder.deleteConfirm': 'Eliminar carpeta',
+  'folder.nameRequired': 'Una carpeta necesita un nombre.',
+  'folder.nameDot': 'El nombre de una carpeta no puede empezar con un punto.',
+  'folder.nameSlash': 'El nombre de una carpeta no puede contener una barra.',
+  'folder.nameControl':
+    'El nombre de una carpeta no puede contener caracteres de control.',
+  'folder.nameTooLong': 'Ese nombre es demasiado largo.',
+  'folder.nameReserved': 'Windows reserva ese nombre.',
+
+  'note.untitled': 'Sin título',
+  'note.renameLabel': (p: I18nParams) => `Renombrar ${p.title}`,
+  'note.pinLabel': (p: I18nParams) => `Fijar ${p.title}`,
+  'note.deleteLabel': (p: I18nParams) => `Eliminar ${p.title}`,
+  'note.pinHint': 'Fijar la nota arriba',
+  'note.unpinHint': 'Desfijar nota',
+  'note.deleteHint': 'Eliminar nota',
+  'note.pinAction': 'Fijar',
+  'note.unpinAction': 'Desfijar',
+  'note.openInNewPane': 'Abrir en un panel nuevo',
+  'note.moveTo': 'Mover a',
+  'note.deleteTitle': (p: I18nParams) => `¿Eliminar «${p.title}»?`,
+  'note.deleteDescription':
+    'La nota y su texto se eliminan definitivamente. Su panel queda vacío para que sobreviva el diseño que creaste.',
+  'note.deleteConfirm': 'Eliminar nota',
+  'note.deletedToast': (p: I18nParams) => `Se eliminó «${p.title}»`,
+  'note.deletedFailure': (p: I18nParams) =>
+    `No se pudo eliminar «${p.title}». La nota sigue aquí.`,
+  'note.missing': 'Nota faltante',
+  'note.newInPane': 'Nueva nota en este panel',
+  'note.tabClose': 'Cerrar nota',
+  'note.tabCloseLabel': (p: I18nParams) => `Cerrar ${p.title}`,
+  'note.tabDragMove': (p: I18nParams) => `${p.title} — arrastra para mover el panel`,
+  'note.tabDragReorder': (p: I18nParams) =>
+    `${p.title} — arrastra para reordenar o moverla a otro panel`,
+  'note.tabMenuMainPane': 'Mover al panel principal',
+  'note.tabMenuFloat': 'Hacer flotante esta nota',
+  'note.tabMenuCloseRight': 'Cerrar pestañas a la derecha',
+
+  'pane.title': 'Panel de nota',
+  'pane.tabsAria': 'Notas en este panel',
+  'pane.empty': 'Panel vacío',
+  'pane.floatDragTitle': 'Arrastra para mover este panel flotante',
+  'pane.minimize': 'Minimizar panel',
+  'pane.restore': 'Restaurar panel',
+  'pane.minimizeHint': 'Contraer el panel a su barra',
+  'pane.restoreHint': 'Restaurar el tamaño del panel',
+  'pane.resizeColumns': 'Cambiar el ancho de las columnas',
+  'pane.resizeFocus': 'Cambiar el ancho del panel enfocado',
+  'resize.label.n': 'Cambiar el tamaño del panel desde el borde superior',
+  'resize.label.s': 'Cambiar el tamaño del panel desde el borde inferior',
+  'resize.label.e': 'Cambiar el tamaño del panel desde el borde derecho',
+  'resize.label.w': 'Cambiar el tamaño del panel desde el borde izquierdo',
+  'resize.label.ne': 'Cambiar el tamaño del panel desde la esquina superior derecha',
+  'resize.label.nw': 'Cambiar el tamaño del panel desde la esquina superior izquierda',
+  'resize.label.se': 'Cambiar el tamaño del panel desde la esquina inferior derecha',
+  'resize.label.sw': 'Cambiar el tamaño del panel desde la esquina inferior izquierda',
+  'resize.hint.n': 'Arrastra el borde superior o pulsa las teclas de flecha',
+  'resize.hint.s': 'Arrastra el borde inferior o pulsa las teclas de flecha',
+  'resize.hint.e': 'Arrastra el borde derecho o pulsa las teclas de flecha',
+  'resize.hint.w': 'Arrastra el borde izquierdo o pulsa las teclas de flecha',
+  'resize.hint.ne': 'Arrastra la esquina o pulsa las teclas de flecha',
+  'resize.hint.nw': 'Arrastra la esquina o pulsa las teclas de flecha',
+  'resize.hint.se': 'Arrastra la esquina o pulsa las teclas de flecha',
+  'resize.hint.sw': 'Arrastra la esquina o pulsa las teclas de flecha',
+
+  'commandMenu.title': 'Menú de comandos',
+  'commandMenu.search': 'Buscar comandos',
+  'commandMenu.placeholder': 'Escribe un comando…',
+  'commandMenu.empty': 'Ningún comando coincide.',
+  'commandMenu.list': 'Comandos',
+  'commandMenu.leader': 'Líder',
+  'commandMenu.thenKey': 'y luego la tecla del comando',
+
+  'search.title': 'Buscar notas',
+  'search.inputAria': 'Buscar notas',
+  'search.placeholder': 'Escribe para encontrar una nota…',
+  'search.emptyNoNotes': 'Aún no hay notas.',
+  'search.emptyNoMatch': 'Ninguna nota coincide.',
+  'search.matchesRegion': 'Notas coincidentes',
+  'search.groupNotes': 'Notas',
+
+  'menu.format': 'Formato',
+  'menu.paragraph': 'Párrafo',
+  'menu.insert': 'Insertar',
+  'menu.bold': 'Negrita',
+  'menu.italic': 'Cursiva',
+  'menu.strike': 'Tachado',
+  'menu.inlineCode': 'Código en línea',
+  'menu.clearFormatting': 'Borrar formato',
+  'menu.normalText': 'Texto normal',
+  'menu.heading1': 'Encabezado 1',
+  'menu.heading2': 'Encabezado 2',
+  'menu.heading3': 'Encabezado 3',
+  'menu.bulletList': 'Lista con viñetas',
+  'menu.orderedList': 'Lista numerada',
+  'menu.blockquote': 'Cita',
+  'menu.codeBlock': 'Bloque de código',
+  'menu.imageFromFile': 'Imagen desde archivo…',
+  'menu.table': 'Tabla',
+  'menu.horizontalRule': 'Línea horizontal',
+  'menu.paste': 'Pegar',
+  'menu.copy': 'Copiar',
+  'menu.pastePlain': 'Pegar como texto sin formato',
+
+  'code.fileNameAria': 'Nombre del archivo del bloque de código',
+  'code.fileNamePlaceholder': 'fragmento',
+  'code.copy': 'Copiar código',
+  'code.copied': 'Copiado',
+  'code.languageAria': 'Lenguaje del bloque de código',
+  'code.plainText': 'Texto sin formato',
+
+  'image.captionAria': 'Leyenda de la imagen',
+  'image.captionPlaceholder': 'Leyenda',
+  'image.widthAria': 'Ancho de la imagen',
+  'image.alignAria': 'Alineación de la imagen',
+  'image.alignLeft': 'Alinear a la izquierda',
+  'image.alignCenter': 'Centrar',
+  'image.alignRight': 'Alinear a la derecha',
+  'image.open': 'Ampliar imagen',
+  'image.close': 'Cerrar imagen',
+  'image.viewerTitle': 'Imagen',
+  'image.blockedScheme': 'Imagen bloqueada: dirección no admitida',
+  'image.blockedRemote': 'Las imágenes remotas no se cargan.',
+
+  'notifications.aria': 'Notificaciones',
+  'leader.prefix': 'Modo prefijo',
+  'leader.waiting': 'Esperando la tecla del comando.',
+
+  'settings.title': 'Configuración',
+  'settings.close': 'Cerrar',
+  'settings.sectionsAria': 'Secciones de configuración',
+  'settings.tab.workspace': 'Espacio de trabajo',
+  'settings.tab.keys': 'Teclas',
+  'settings.tab.data': 'Almacenamiento',
+  'settings.workspaceRegionAria': 'Configuración del espacio de trabajo',
+  'settings.language': 'Idioma',
+  'settings.languageLabel': 'Idioma',
+  'settings.workspaceLayout': 'Diseño del espacio de trabajo',
+  'settings.focusMode': 'Modo enfoque',
+  'settings.panes': 'Paneles',
+  'settings.panesHint': (p: I18nParams) =>
+    `Hay ${p.tabs} ${Number(p.tabs) === 1 ? 'nota abierta' : 'notas abiertas'} en ${p.panes} ${
+      Number(p.panes) === 1 ? 'panel' : 'paneles'
+    }. Una nota se abre en una sola pestaña, así que dos editores nunca escriben la misma fila.`,
+  'settings.closeAll': 'Cerrar todos los paneles',
+  'settings.saved.heading': 'Espacios de trabajo guardados',
+  'settings.saved.regionAria': 'Espacios de trabajo guardados',
+  'settings.saved.hint':
+    'Guarda las pestañas, los paneles, las columnas y los paneles flotantes que tengas abiertos, y vuelve a ese diseño cuando lo necesites.',
+  'settings.saved.name': 'Nombre del espacio de trabajo',
+  'settings.saved.placeholder': 'Nombre del espacio de trabajo',
+  'settings.saved.save': 'Guardar vista actual',
+  'settings.saved.empty': 'Aún no hay espacios de trabajo guardados.',
+  'settings.saved.switch': 'Cambiar',
+  'settings.saved.delete': 'Eliminar',
+  'settings.saved.saved': (p: I18nParams) => `Se guardó «${p.name}».`,
+  'settings.saved.switched': (p: I18nParams) => `Se cambió a «${p.name}».`,
+  'settings.saved.deleted': (p: I18nParams) => `Se eliminó «${p.name}».`,
+  'workspaces.control.empty': 'Aún no hay espacios de trabajo guardados',
+  'workspaces.control.manage': 'Guardar vista actual…',
+  'settings.data.heading': 'Datos',
+  'settings.data.hint':
+    'Exportar escribe un archivo Markdown por nota más un manifiesto. Importar combina por id y nunca sobrescribe una nota que ya existe.',
+  'settings.data.export': 'Exportar .zip',
+  'settings.data.import': 'Importar .md / .zip',
+  'settings.storage.heading': 'Almacenamiento',
+  'settings.storage.persisted':
+    'Este navegador guarda las notas en disco, así que sobreviven a un reinicio.',
+  'settings.storage.bestEffort':
+    'El navegador puede borrar estos datos para liberar espacio. Exporta una copia que puedas volver a importar.',
+  'settings.storage.unsupported':
+    'Este navegador no puede garantizar que las notas sobrevivan a un reinicio. Conserva una copia exportada.',
+  'settings.storage.checking': 'Comprobando cómo guarda las notas este navegador…',
+  'settings.storage.countSuffix': (p: I18nParams) =>
+    Number(p.count) === 1 ? 'nota en este navegador.' : 'notas en este navegador.',
+  'settings.storage.reset': 'Eliminar todas las notas y restablecer la base de datos',
+  'settings.reset.title': '¿Eliminar todas las notas y restablecer la base de datos?',
+  'settings.reset.description':
+    'Se eliminarán todas las notas y el diseño guardado, y la aplicación se reiniciará con una base de datos vacía. Exporta antes una copia: esta acción no se puede deshacer.',
+  'settings.reset.confirm': 'Eliminar y restablecer',
+  'settings.reset.error': (p: I18nParams) =>
+    `No se pudo restablecer la base de datos: ${p.reason}. Recarga la página para seguir usando la aplicación.`,
+
+  'keymap.regionAria': 'Mapa de teclas',
+  'keymap.commands': 'Comandos',
+  'keymap.presetsAria': 'Preajustes del mapa de teclas',
+  'keymap.preset': 'Preajuste',
+  'keymap.presetAria': 'Preajuste del mapa de teclas',
+  'keymap.presetNameAria': 'Nombre del preajuste',
+  'keymap.saveAsNew': 'Guardar como nuevo',
+  'keymap.resetKeys': 'Restablecer teclas',
+  'keymap.deletePreset': 'Eliminar preajuste',
+  'keymap.newPresetName': (p: I18nParams) => `Preajuste ${p.count}`,
+  'keymap.leader': 'Líder',
+  'keymap.recording': 'Pulsa las teclas…',
+  'keymap.changeLeader': 'Cambiar líder',
+  'keymap.leaderHint':
+    'espera esta tecla y luego la del propio comando. Un modificador hace que siga funcionando mientras una nota tiene el foco.',
+  'keymap.leaderCollision': (p: I18nParams) => `Ese líder choca con «${p.name}».`,
+  'keymap.leaderCollisionOther': 'Ese líder choca con otro comando.',
+  'keymap.recorderInvalid': 'Pulsa el líder y luego una tecla, o una combinación de teclas.',
+  'keymap.record': 'Grabar',
+  'keymap.reset': 'Restablecer',
+  'keymap.unassigned': 'Sin asignar',
+  'keymap.defaultPreset': 'Predeterminado',
+  'keymap.untitledPreset': 'Atajos sin título',
+  'keymap.noKeys': 'sin teclas',
+  'keymap.bindingConflict': (p: I18nParams) =>
+    `Esas teclas ya las usa «${p.name}» (${p.keys}).`,
+  'keymap.leaderRequired': 'El líder necesita al menos una tecla.',
+  'keymap.invalidCombination':
+    'Esa no es una combinación de teclas que esta aplicación pueda registrar.',
+  'keymap.leaderModifier':
+    'El líder necesita un modificador, como Mod+Space, para que también funcione mientras una nota tiene el foco.',
+  'keymap.shortcutNeedsKey': 'Ese atajo necesita una tecla después del líder.',
+  'keymap.setLeaderFirst': 'Primero define un líder válido.',
+
+  'command.group.palette': 'Paleta',
+  'command.group.notes': 'Notas',
+  'command.group.panes': 'Paneles',
+  'command.group.view': 'Vista',
+  'command.group.app': 'Aplicación',
+  'command.palette.open.name': 'Menú de comandos',
+  'command.palette.open.keywords': 'buscar ejecutar ir a',
+  'command.note.find.name': 'Buscar notas',
+  'command.note.find.keywords': 'encontrar abrir abrir rápido cambiar notas',
+  'command.shortcuts.open.name': 'Atajos de teclado',
+  'command.shortcuts.open.keywords': 'teclas atajos mapa de teclas líder',
+  'command.note.new.name': 'Nueva nota',
+  'command.note.new.keywords': 'crear añadir agregar',
+  'command.pane.closeTab.name': 'Cerrar pestaña',
+  'command.pane.closeTab.keywords': 'panel cerrar nota',
+  'command.pane.split.name': 'Mover pestaña a una columna nueva',
+  'command.pane.split.keywords': 'columna dividir panel',
+  'command.panes.closeAll.name': 'Cerrar todos los paneles',
+  'command.panes.closeAll.keywords': 'restablecer diseño',
+  'command.notes.toggle.name': 'Mostrar u ocultar panel de notas',
+  'command.notes.toggle.keywords': 'barra lateral panel ocultar mostrar',
+  'command.focus.toggle.name': 'Activar o desactivar modo enfoque',
+  'command.focus.toggle.keywords': 'zen enfoque centrado modo distracción',
+  'command.settings.open.name': 'Configuración',
+  'command.settings.open.keywords': 'preferencias opciones ajustes',
+  'command.export.notes.name': 'Exportar notas',
+  'command.export.notes.keywords': 'copia zip markdown descargar',
+
+  'relative.now': 'ahora mismo',
+  'relative.editedNow': 'Editado ahora mismo',
+  'relative.editedAgo': (p: I18nParams) => `Editado hace ${p.age}`,
+  'relative.age.minute': (p: I18nParams) => `${p.count} min`,
+  'relative.age.hour': (p: I18nParams) => `${p.count} h`,
+  'relative.age.day': (p: I18nParams) => `${p.count} d`,
+  'relative.age.week': (p: I18nParams) => `${p.count} sem`,
+  'relative.age.month': (p: I18nParams) =>
+    Number(p.count) === 1 ? '1 mes' : `${p.count} meses`,
+  'relative.age.year': (p: I18nParams) =>
+    Number(p.count) === 1 ? '1 año' : `${p.count} años`,
+
+  'store.recovering': 'Reabriendo tus notas…',
+  'store.failed': 'El almacén de notas se detuvo, así que tu último cambio no se guardó.',
+  'store.reload': 'Recargar',
+
+  'db.title': 'No se pudieron abrir las notas',
+  'db.detail':
+    'Este navegador guardó algo que esta aplicación no puede leer, así que la base de datos local no se inició. Otra pestaña de Devnote la tiene abierta: cierra primero todas las demás pestañas. Reintentar la abre una vez más; empezar de nuevo recarga la página, elimina la base de datos local y comienza con una vacía, y todo lo que contenía se pierde.',
+  'db.retry': 'Reintentar',
+  'db.deleting': 'Eliminando…',
+  'db.reset': 'Eliminar la base de datos local y empezar de nuevo',
+  'db.resetBlocked':
+    'Este navegador bloqueó la solicitud de restablecimiento, así que la próxima carga no podrá eliminar la base de datos. Permite el almacenamiento del sitio (o cierra el modo privado o de almacenamiento bloqueado), recarga y elige Eliminar de nuevo.',
+
+  'import.describe.imported': (p: I18nParams) =>
+    `${p.added} ${Number(p.added) === 1 ? 'importada' : 'importadas'}, ${p.skipped} ${
+      Number(p.skipped) === 1 ? 'omitida' : 'omitidas'
+    }`,
+  'import.describe.failedNone': (p: I18nParams) =>
+    `No se pudo importar ${p.fileName}: ${p.reason}. No se agregó nada.`,
+  'import.describe.failedPartial': (p: I18nParams) =>
+    `«${p.fileName}» se detuvo después de ${p.added} ${
+      Number(p.added) === 1 ? 'nota' : 'notas'
+    }: ${p.reason}.`,
+  'import.readFailed': (p: I18nParams) =>
+    `No se pudo leer ${p.fileName}: ${p.reason}. No se agregó nada.`,
+  'import.error.tooManyEntries': 'el archivo comprimido contiene demasiados archivos',
+  'import.error.entryTooLarge': 'un archivo del comprimido supera el tamaño permitido para importar',
+  'import.error.totalTooLarge': 'el comprimido se expande por encima del límite de importación',
+
+  'vault.mediaLoading': 'Cargando archivo…',
+  'vault.mediaUnavailable': (p: I18nParams) => `No se pudo abrir «${p.name}» desde la bóveda.`,
+  'vault.assetMissing': (p: I18nParams) => `Archivo de la bóveda no disponible: ${p.path}`,
+  'vault.openInTab': 'Abrir en pestaña',
+  'vault.menuInsert': 'Archivo de la bóveda…',
+  'vault.pickerTitle': 'Insertar un archivo de la bóveda',
+  'vault.pickerEmpty': 'La bóveda no contiene imágenes, PDFs ni videos.',
+  'vault.pickerInactive': 'Conecta una carpeta de bóveda en Configuración para insertar sus archivos.',
+  'vault.pickerListAria': 'Archivos multimedia de la bóveda',
+  'vault.pickerInsertLabel': (p: I18nParams) => `Insertar ${p.name}`,
+  'vault.heading': 'Bóveda',
+  'vault.hint':
+    'Elige una carpeta de tu equipo. Sus archivos Markdown forman las notas, sus imágenes, PDFs y videos se abren en pestañas, y los cambios se guardan en la carpeta.',
+  'vault.choose': 'Elegir carpeta de la bóveda…',
+  'vault.pickerUnavailable': 'Esta compilación no puede abrir un selector de carpetas.',
+  'vault.activeHint':
+    'Las notas mostradas provienen de esta carpeta. Las notas locales siguen guardadas y vuelven al desconectar la bóveda.',
+  'vault.connected': (p: I18nParams) =>
+    p.path ? `${p.name} — ${p.path}` : `${p.name}`,
+  'vault.refresh': 'Recargar desde la carpeta',
+  'vault.disconnect': 'Desconectar bóveda',
+  'vault.reconnect': 'Reconectar bóveda',
+  'vault.needsPermission':
+    'El navegador necesita tu permiso para reabrir la carpeta de la bóveda.',
+  'vault.openError': (p: I18nParams) => `No se pudo abrir la bóveda: ${p.reason}`,
+  'vault.writeError': (p: I18nParams) => `No se pudo guardar en la bóveda: ${p.reason}`,
+  'vault.imageNeedsVault':
+    'Conecta una carpeta de bóveda en Configuración para importar imágenes a la bóveda.',
+  'vault.imageUnsupported':
+    'Elige un archivo de imagen compatible (PNG, JPG, GIF, WebP, AVIF, SVG, BMP o ICO).',
+  'vault.imageImportFailed': (p: I18nParams) =>
+    `No se pudo copiar la imagen a la bóveda: ${p.reason}`,
+  'vault.failures': (p: I18nParams) =>
+    `${p.count} ${Number(p.count) === 1 ? 'archivo de la bóveda' : 'archivos de la bóveda'} no se pudieron leer.`,
+
+  'saved.untitled': 'Espacio de trabajo sin título',
+  'saved.nameRequired': 'Primero ponle un nombre al espacio de trabajo.',
+  'saved.nameTooLong': (p: I18nParams) => `Usa ${p.max} caracteres o menos.`,
+  'saved.notReady': 'El espacio de trabajo aún no está listo.',
+  'saved.duplicate': (p: I18nParams) =>
+    `Ya existe un espacio de trabajo guardado llamado «${p.name}».`,
+  'saved.gone': 'Ese espacio de trabajo guardado ya no está disponible.',
+  'saved.summary': (p: I18nParams) => {
+    const notes = Number(p.notes)
+    const panes = Number(p.panes)
+    const floating = Number(p.floating)
+    const base = `${notes} ${notes === 1 ? 'nota' : 'notas'} en ${panes} ${
+      panes === 1 ? 'panel' : 'paneles'
+    }`
+    return floating > 0
+      ? `${base} · ${floating} ${floating === 1 ? 'flotante' : 'flotantes'}`
+      : base
+  },
+}

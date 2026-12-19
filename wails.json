@@ -1,0 +1,19 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "devnote",
+  "outputfilename": "devnote",
+  "frontend:dir": ".",
+  "frontend:install": "pnpm install --frozen-lockfile",
+  "frontend:build": "pnpm build:wails",
+  "frontend:dev:watcher": "pnpm dev",
+  "frontend:dev:serverUrl": "http://localhost:3000",
+  "author": {
+    "name": "Devnote"
+  },
+  "info": {
+    "companyName": "Devnote",
+    "productName": "Devnote",
+    "productVersion": "0.1.0",
+    "comments": "Devnote desktop"
+  }
+}

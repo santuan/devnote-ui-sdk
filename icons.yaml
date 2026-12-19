@@ -1,0 +1,22 @@
+product: Markdown notes that live in the browser, arranged in panes and columns
+personality: [calm, precise, technical]
+sizes: [16]
+dir: src/components/icons
+avoid: [letters or numbers inside icons]
+
+# Baked into every drawing: changing it means redrawing every icon (stroke: re-lint and fix instead).
+# Matches ui-sdk's own glyphs (24 grid, stroke 2, square caps, sharp corners), which ship in web.css
+# as --ui-icon-* and are drawn for a 16px box inside its buttons.
+dna:
+  style: outline
+  stroke: 2
+  grid: 24
+  padding: 1
+  keylines: { circle: 20, square: 18, portrait: [16, 20], landscape: [20, 16] }
+  corners: { family: sharp, radius: { large: 0, small: 0 }, largeThreshold: 8 }
+  caps: square
+  joins: miter
+  angles: [0, 45, 90]
+  detail: low
+  minGap: 2
+  badge: { position: bottom-right, size: 8, gap: 2 }

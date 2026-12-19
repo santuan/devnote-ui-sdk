@@ -1,0 +1,2809 @@
+@import "@ui-sdk/core/layer.css";
+@import "@ui-sdk/core/web.css" layer(components);
+
+:root {
+  color-scheme: light dark;
+  --ink: #1a1a1a;
+  --muted: #5f5f5f;
+  --line: #d8d8d8;
+  --accent: #1a1a1a;
+  --surface: #ffffff;
+  --warning: #b45309;
+  /* The gap a splitter owns, shared by the shell and the notes columns. */
+  --splitter: 10px;
+  /* The page gutter: the notes panel and the pane header both start on this line,
+     so the panel's controls and content read as one column. */
+  --gutter: 1rem;
+  /* The tree row's hover/selection surface is the one soft box in the square
+     shell, matching the sidebar reference; every other radius stays square. */
+  --radius-row: 0.375rem;
+  /* Anything whose characters are read one by one: a keycap, a code block. One
+     stack, declared once, so the app has a single idea of monospace. */
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  line-height: 1.5;
+
+  /* Motion scale. Extend these tokens; never add a parallel curve or duration.
+     ease-out is the default for anything entering or reacting; ease-in is never
+     used because it delays the first frame, which is the frame people watch.
+     Every token is documented in DESIGN.md › Motion, including the rungs nothing
+     consumes yet, so an unused rung is a declared choice and not dead code. */
+  --ease: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+  --duration-press: 120ms;
+  --duration-quick: 150ms;
+  --duration-ui: 200ms;
+  --duration-overlay: 300ms;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink: #f2f2f2;
+    --muted: #a3a3a3;
+    --line: #333333;
+    --accent: #f2f2f2;
+    --surface: #121212;
+    --warning: #f59e0b;
+  }
+}
+
+/* ui-sdk's default look is square, and that is the target. Pinned here so a
+   change in ui-sdk's default cannot round the app by surprise; see DESIGN.md. */
+:root {
+  --ui-radius: 0;
+
+  /* ui-sdk's default scrim is white at 70%, which is invisible over this app's
+     white surface: the dialog floats without separating from the page. Pinned
+     dark so the page behind reads as behind. */
+  --ui-overlay: light-dark(oklch(0 0 0 / 0.32), oklch(0 0 0 / 0.6));
+
+  /* A pill cannot derive from --ui-radius: 0 * 999 is still 0. It is its own
+     token so the one allowed rounded shape actually exists; no component uses
+     it today. */
+  --radius-pill: 9999px;
+}
+
+body {
+  margin: 0;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--surface);
+}
+
+/* The route error surface renders outside the shell, so it keeps its own
+   centered column. */
+.page {
+  max-width: 42rem;
+  margin: 0 auto;
+  padding: 3rem 1.5rem;
+}
+
+/* The app fills the window: the notes column on the left, the workspace canvas
+   on the right. The page never scrolls; each column scrolls itself. */
+.shell {
+  display: grid;
+  grid-template-columns: 20rem var(--splitter) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: 'sidebar shell-handle canvas';
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+/* Focus mode keeps the same shell grid with the notes panel on the left; its
+   geometry lives in the canvas (`.workspace-layout[data-focus]`), so the shell
+   needs no per-layout override. The attribute is a hint field, so the startup
+   shell paints the same state before the database opens. */
+
+.sidebar {
+  grid-area: sidebar;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-height: 0;
+  /* The list shrinks first; when the fixed chrome alone is taller than the
+     window, the whole column scrolls instead of clipping the list. */
+  overflow-y: auto;
+  /* The list runs to the splitter: its rows, not the panel, own the inset on the
+     inline end. The gutter stays on the start, where the text column begins. */
+  padding: var(--gutter) 0 var(--gutter) var(--gutter);
+}
+
+/* An external file dragged from the OS over the panel: the sidebar is the drop
+   target, so the whole column wears the app's dashed accent frame. */
+.sidebar[data-file-drop] {
+  outline: 1px dashed var(--accent);
+  outline-offset: -2px;
+}
+
+/* The panel's chrome is two rows: the identity control and the panel's own
+   actions above, then the list controls with the store's status. The controls
+   are 2rem squares because the startup shell reserves that exact box and the
+   pane header's 2rem controls set the row. */
+.panel-tabs {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  /* The sidebar insets its text by the gutter; the pane header starts its row at
+     0.5rem. Pulling the strip up by that difference puts the panel's icons on the
+     same line as the note tabs and their close. */
+  margin-block-start: -0.5rem;
+}
+
+/* The identity cluster before the tabs. The square logo toggle is pulled back by
+   the box's inset, so the first control lands on the panel gutter without dragging
+   the tabs into the logo. */
+.panel-leading {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-inline-start: -0.5rem;
+}
+
+/* The single panel toggle: the Devnote logo rests on the square button, and hover
+   or keyboard focus swaps it for the panel icon in the same box. */
+.panel-logo-toggle {
+  box-sizing: border-box;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+  transition: color var(--duration-quick) var(--ease);
+}
+
+.panel-logo-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.panel-logo {
+  grid-area: 1 / 1;
+  display: block;
+  width: 1.75rem;
+  height: 1.75rem;
+  opacity: 1;
+  transition: opacity var(--duration-quick) var(--ease);
+}
+
+.panel-logo-icon {
+  grid-area: 1 / 1;
+  width: 1rem;
+  height: 1rem;
+  opacity: 0;
+  transition: opacity var(--duration-quick) var(--ease);
+}
+
+.panel-logo-toggle:focus-visible .panel-logo {
+  opacity: 0;
+}
+
+.panel-logo-toggle:focus-visible .panel-logo-icon {
+  opacity: 1;
+}
+
+/* Collapsed, the same toggle reopens the panel from the main pane's header.
+   The end margin is the gap hierarchy's group step: the header's `0.5rem` gap
+   minus the strip's `-0.25rem` pull-back left only `0.25rem` between the logo
+   box and the first tab, so identity and note tabs read as one cluster. The
+   `0.75rem` here restores a `1rem` gap between the two groups. */
+.pane-panel-toggle {
+  margin-inline-start: -0.5rem;
+  margin-inline-end: 0.75rem;
+}
+
+/* The list row: the view controls on the panel gutter and the store status at
+   the row's far end, so the icons and the text answer each other without either
+   taking the other's measure. */
+.panel-list-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-inline-start: -0.5rem;
+  padding-inline-end: 0.5rem;
+}
+
+/* The list controls: the view tabs and New folder. They read as one group,
+   separate from the panel's identity and its own actions. */
+.panel-views {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.panel-tab-group {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.panel-tab-group[data-reordering] {
+  cursor: grabbing;
+}
+
+/* The collapsed logo's right-click column: the same 2rem squares as the panel
+   controls, stacked vertically and aligned with the logo. */
+.panel-logo-menu {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+  padding: 0;
+}
+
+.panel-logo-menu .panel-logo-action {
+  flex: none;
+  justify-content: center;
+  width: 2rem;
+  min-height: 2rem;
+  padding: 0;
+}
+
+.panel-logo-action svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.panel-tab-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-inline-start: auto;
+}
+
+.panel-tab {
+  box-sizing: border-box;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+  /* A finger reorders the tabs instead of scrolling the panel. */
+  touch-action: none;
+  transition:
+    color var(--duration-quick) var(--ease),
+    border-color var(--duration-quick) var(--ease);
+}
+
+.panel-tab svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+/* The current view. It is the same border the pane's active tab uses, not a
+   second fill: the row reads as controls, not as two selected buttons. */
+.panel-tab[aria-pressed='true'] {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+/* The startup shell reserves the same box before the icons load. */
+.panel-tab-ghost {
+  cursor: default;
+  pointer-events: none;
+}
+
+.panel-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .panel-tab:hover {
+    color: var(--ink);
+  }
+
+  .panel-logo-toggle:hover .panel-logo {
+    opacity: 0;
+  }
+
+  .panel-logo-toggle:hover .panel-logo-icon {
+    opacity: 1;
+  }
+
+  /* The pointer state carried across the toggle's remount while it still lands
+     under the pointer; gated with :hover so touch never shows the hover face.
+     The remounted face is already hovered, so it snaps instead of re-running the
+     enter transition; leaving still fades on the base rule's motion tokens. */
+  .panel-logo-toggle[data-hover] .panel-logo {
+    opacity: 0;
+    transition: none;
+  }
+
+  .panel-logo-toggle[data-hover] .panel-logo-icon {
+    opacity: 1;
+    transition: none;
+  }
+}
+
+/* The notes panel's status line: the store's state, then the note count. It is
+   secondary text, so it wears no frame, no fill, no shape and no rule above it —
+   the store's own word is the only visible answer it gives. */
+.panel-status {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* The one colour the line spends: the word takes the warning colour when the
+   store refuses to load or write. Ready and the still-loading states stay the
+   line's own muted tone, so a healthy panel is all secondary text. */
+.panel-status:is([data-state='error'], [data-state='crashed']) .panel-status-word {
+  color: var(--warning);
+}
+
+/* The count holds one measure: five 9s are as wide as five 1s, and the number
+   never wraps away from its noun in a narrow panel. */
+.panel-status-count {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* The leader's pending state: a floating chip at the bottom edge of the window.
+   It takes no pointer events and wears only the hairline, so it sits over the
+   canvas without covering the command it waits for. Always light ink on a light
+   surface, whatever the theme: the sequence is a transient badge and has to
+   read at a glance over either canvas. */
+.leader-chip {
+  position: fixed;
+  left: 50%;
+  bottom: 1rem;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  padding: 0.25rem 0.375rem;
+  border: 1px solid #d8d8d8;
+  background: #ffffff;
+  color: #1a1a1a;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+/* The word that names the mode: the same quiet voice as the hint text, dark
+   ink on the chip's light surface. */
+.leader-chip-label {
+  color: #1a1a1a;
+  font-size: 0.75rem;
+}
+
+.canvas {
+  grid-area: canvas;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* The pane is full-bleed now. The startup hint is the only canvas child with no
+   pane around it, so it keeps its own inset instead of sitting on the border. */
+.canvas > .hint {
+  padding: var(--gutter);
+}
+
+/* Secondary text: status lines, empty panes, warnings, settings copy. */
+.hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+/* The one hint that reports a failure: the store refused a write, so it takes
+   the warning colour rather than a new one. */
+.hint[data-tone='alert'] {
+  color: var(--warning);
+}
+
+/* A hint's own action, if it has one: it reads as part of the sentence, so it
+   is text with an underline, not a button with a box. */
+.hint button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Read aloud, never painted: a sentence that says what a mark or a tone the eye
+   reads at a glance actually means. It is out of the flow, so it takes no room in
+   a row and no measure from a line. */
+.visually-hidden {
+  position: absolute;
+  flex: none;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The startup shell paints before the app and its database chunk. Its chrome
+   reserves exactly the boxes the loaded panel row and pane header will have, or
+   the swap to the real app moves the page. The browser replaces these nodes, so
+   the Layout Instability API would not report that move: it has to match by hand. */
+.note-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  opacity: 0;
+  transition: opacity var(--duration-quick) var(--ease);
+}
+
+/* A note row's own control: a small borderless square around its glyph, the
+   same hand-rolled form as the folder disclosure. */
+.note-action {
+  box-sizing: border-box;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color var(--duration-quick) var(--ease);
+}
+
+.note-action svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.note-action:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.note-action[aria-pressed='true'] {
+  color: var(--ink);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .note-action:hover {
+    color: var(--ink);
+  }
+}
+
+/* The list is one column of quiet text: rows are separated by the small gap and
+   their own breathing room, never by a frame. The list ends at the splitter,
+   with no end gutter; its ui-sdk scroll area owns the scrolling lane. */
+.notes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.125rem;
+  align-content: start;
+}
+
+/* The list's scroll area takes the column's remaining height, like the keymap's
+   own scroll area in Settings › Keys. It pulls back by the toolbar controls'
+   inset so its rows' surfaces align with the toolbar boxes, while the rows pad
+   their content back onto the panel gutter. */
+.notes-scroll {
+  flex: 1 1 0%;
+  min-height: 0;
+  margin-inline-start: -0.5rem;
+}
+
+/* Wherever the panel is a row rather than a column — the narrow window — the
+   chrome alone can outgrow it. Keep one visible note and let the panel scroll
+   instead of collapsing the list to nothing. */
+.shell[data-stacked] .notes-scroll {
+  min-height: 6rem;
+}
+
+/* The row is the unit, not a box: it starts on the panel's gutter, so every
+   title in the list shares one quiet column. */
+.note {
+  min-width: 0;
+}
+
+.note-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.25rem;
+  border-radius: var(--radius-row);
+  /* The row surface reaches the splitter; its end inset keeps the controls
+     clear of the scroll area's overlay thumb, and its start inset puts the
+     content back on the gutter. */
+  padding: 0.375rem 0.75rem 0.375rem 0;
+  /* A note inside a folder sits one step further in per level: the row sets
+     `--depth` and the padding rule reads it. A root note sets zero. The step is
+     the folder disclosure (1rem) plus its gap (0.25rem), so a note under a
+     folder starts exactly on the folder's name and a folder's toggle lines up
+     with the note text at its own depth. */
+  padding-inline-start: calc(0.5rem + var(--depth, 0) * 1.25rem);
+  /* The row opens its note anywhere the controls are not, so the pointer says so
+     over the space around them. */
+  cursor: pointer;
+  transition: background-color var(--duration-quick) var(--ease);
+}
+
+/* The pointer gets a surface mixed from the ink token, never a border per row.
+   Gated behind a real pointer: a tap must not leave the surface reading as the
+   current row. */
+@media (hover: hover) and (pointer: fine) {
+  .note-row:hover {
+    background: color-mix(in oklch, var(--ink) 5%, transparent);
+  }
+}
+
+.note-row:active {
+  background: color-mix(in oklch, var(--ink) 9%, transparent);
+}
+
+/* The actions stay quiet until the row is asked: keyboard focus inside it, or a
+   fine pointer's hover. On touch the cluster stays out of the hit test, so a tap
+   opens the note and the context menu keeps offering Pin and Delete. */
+.note-row:focus-within .note-actions {
+  opacity: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .note-row:hover .note-actions {
+    opacity: 1;
+  }
+}
+
+@media (hover: none), (pointer: coarse) {
+  .note-actions {
+    pointer-events: none;
+  }
+}
+
+/* Open is carried by the row's own text: a closed note's name is secondary, a
+   note any pane holds is ink, and the active pane's note takes a weight step and
+   the selected row surface. The pin keeps pinned on its glyph; nothing else
+   changes. */
+.note[data-state='open'] .note-title {
+  color: var(--ink);
+}
+
+.note[data-state='active'] .note-title {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* The active pane's note owns a quiet selected surface, like the tree reference:
+   the same ink mix as hover, lifted one step so it stays visible under the
+   pointer. */
+.note[data-state='active'] .note-row {
+  background: color-mix(in oklch, var(--ink) 8%, transparent);
+}
+
+/* The name takes whatever the controls leave; the age it carries is the title's
+   tooltip, so the row is one line of text with no second row to align. */
+.note-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+/* A pinned note shows it on the control that changed: the pin fills in and the
+   row keeps the same quiet surface as every other note. The Toggle already
+   reports its pressed state; this only paints the glyph, never the primitive. */
+.note[data-pinned] .note-pin {
+  fill: currentColor;
+}
+
+/* The deliberate exception to "no hand-rolled controls": a note title has to
+   read as text, and a ui-sdk Button always renders a box. It keeps only the
+   focus ring, which is behaviour, not chrome. The title holds the column's
+   width and truncates, so a long name never crowds the actions on its right. */
+.note-title {
+  display: block;
+  /* ui-sdk's tooltip trigger gives its button the 2rem control height; the note
+     name is a label and must keep its line height like the folder name. */
+  height: auto;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: start;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.note-title:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Inline rename: the field takes the name's place as text, like `.note-title`,
+   so the row does not jump while a name is edited. It keeps the focus ring,
+   which is behaviour rather than chrome. */
+.note-rename {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: start;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Hover is a pointer state. Ungated, a tap leaves it stuck on touch devices. */
+@media (hover: hover) and (pointer: fine) {
+  .note-title:hover {
+    text-decoration: underline;
+  }
+}
+
+/* A folder is a note row one level in: the same quiet text on the panel's
+   gutter, no frame, and its depth carried by the row itself. */
+.folder {
+  min-width: 0;
+}
+
+.folder-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  border-radius: var(--radius-row);
+  /* The note row is 2.25rem tall because its 1.5rem action controls sit inside
+     the same block padding; a folder keeps the same height so the tree rows
+     share one rhythm. */
+  min-height: 2.25rem;
+  padding: 0.375rem 0.75rem 0.375rem 0;
+  /* The row sets its depth; nesting only adds padding, never a selector. The
+     step matches the note row's so children line up with the folder's name. */
+  padding-inline-start: calc(0.5rem + var(--depth, 0) * 1.25rem);
+  cursor: pointer;
+  transition: background-color var(--duration-quick) var(--ease);
+}
+
+/* The pointer gets the same ink surface as a note row, gated the same way. */
+@media (hover: hover) and (pointer: fine) {
+  .folder-row:hover {
+    background: color-mix(in oklch, var(--ink) 5%, transparent);
+  }
+}
+
+.folder-row:active {
+  background: color-mix(in oklch, var(--ink) 9%, transparent);
+}
+
+/* The indent guides: a row below the root draws one vertical line per ancestor
+   at that ancestor's disclosure centre, one depth step (1.25rem) apart. The
+   gradient paints those 1px lines across the width the depth needs; the width is
+   zero at the root. The row overlaps the list gap by 1px top and bottom so the
+   guide reads as one line through the tree. */
+.note-row::before,
+.folder-row::before {
+  content: '';
+  position: absolute;
+  inset-block: -1px;
+  left: 1rem;
+  width: max(0px, calc((var(--depth, 0) - 1) * 1.25rem + 1px));
+  background-image: repeating-linear-gradient(
+    to right,
+    var(--line) 0 1px,
+    transparent 1px 1.25rem
+  );
+  pointer-events: none;
+}
+
+/* The disclosure is the row's first glyph, not a box: pressing the row does the
+   same thing, so this only carries the state and keeps the depth's line. */
+.folder-toggle {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1rem;
+  height: 1rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color var(--duration-quick) var(--ease);
+}
+
+.folder-toggle svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.folder-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .folder-toggle:hover {
+    color: var(--ink);
+  }
+}
+
+/* The folder name is the note title's twin: bare text that takes the row's free
+   width and truncates, because a boxed button as every folder's name reads as an
+   action instead of a label. Structure is ink, unlike a closed note's muted. */
+.folder-title {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: start;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.folder-title:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .folder-title:hover {
+    text-decoration: underline;
+  }
+}
+
+/* The folder's inline rename: the same field as a note's, taking the name's
+   place so the row does not jump while it is edited. */
+.folder-rename {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: start;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* A row in the pointer's hand travels by its own transform: compositor-only, at
+   most one position a frame, the same reason a pane drag never relayouts the
+   list it moves through. Scoped to the list so it can share the pane's word for
+   a dragged thing. */
+.notes [data-dragging] {
+  position: relative;
+  z-index: 2;
+  will-change: transform;
+  cursor: grabbing;
+}
+
+/* The gap a release would land in: one accent line on the row's own edge, the
+   same mark a dragged tab paints in its strip. It is the only paint a reorder
+   spends besides the row's own travel. */
+.notes [data-insert] {
+  position: relative;
+}
+
+.notes [data-insert]::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  height: 2px;
+  background: var(--accent);
+}
+
+.notes [data-insert='before']::before {
+  top: -1px;
+}
+
+.notes [data-insert='after']::before {
+  bottom: -1px;
+}
+
+/* The folder a release would file the row into. A dashed outline is this app's
+   language for a drop target, the way an empty pane and a tab strip wear it. */
+.notes [data-drop] .folder-row {
+  outline: 1px dashed var(--accent);
+  outline-offset: -2px;
+}
+
+/* A submenu's mark is the drawn down chevron turned toward the flyout it opens:
+   the icon set has no right-facing one, and a trigger with no mark reads as a
+   plain item. */
+.menu-sub-mark {
+  width: 1rem;
+  height: 1rem;
+  margin-inline-start: auto;
+  rotate: -90deg;
+}
+
+/* A grid of named slots. A pane is never reparented when it moves: only its
+   grid area or its absolute geometry changes, so the editor under it keeps its
+   undo history, cursor and scroll. */
+/* Two columns with a splitter between them, and tabs inside each one. Each
+   pane's share arrives as an inline flex value from the workspace model, and its
+   order follows the column list, so a resize is a number in a row and never a
+   measurement in JS. */
+.workspace-layout {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  gap: 0;
+}
+
+/* Stacked from the viewport signal, not a media query: the share is inline
+   style, and inline style beats a media query. */
+.workspace-layout[data-stacked] {
+  flex-direction: column;
+  row-gap: 0.75rem;
+}
+
+/* Focus keeps one active pane, centered between two equal gutters. The two
+   splitters sit on its edges, so dragging either changes the width by twice the
+   travel from the center and both sides move by the same amount. */
+.workspace-layout[data-focus] .pane:not([data-active]) {
+  display: none;
+}
+
+.focus-gutter {
+  flex: 1 1 0%;
+  min-width: 0;
+}
+
+.workspace-layout[data-focus] .focus-gutter[data-side='start'] {
+  order: 0;
+}
+
+.workspace-layout[data-focus] .focus-gutter[data-side='end'] {
+  order: 4;
+}
+
+/* Focus mode pins its two corner controls above every pane and floating panel:
+   the Devnote logo toggle at the top-left (the sidebar keeps its slot with a
+   spacer so the tabs stay on the gutter) and the exit × at the top-right. */
+.focus-logo {
+  position: fixed;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 100;
+}
+
+.panel-logo-spacer {
+  display: block;
+  width: 2rem;
+  height: 2rem;
+}
+
+.focus-exit {
+  position: fixed;
+  top: 0.5rem;
+  right: 0.5rem;
+  z-index: 100;
+}
+
+.splitter {
+  position: relative;
+  flex: 0 0 var(--splitter);
+  background: none;
+  cursor: col-resize;
+  /* A finger drags the splitter instead of scrolling the page. */
+  touch-action: none;
+}
+
+/* The shell's splitter sits in its own grid column, between sidebar and canvas. */
+.shell-splitter {
+  grid-area: shell-handle;
+}
+
+.splitter::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: 50%;
+  width: 1px;
+  margin-left: -0.5px;
+  background: var(--line);
+  transition: background var(--duration-quick) var(--ease);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .splitter:hover::before {
+    background: var(--accent);
+  }
+}
+
+.splitter:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* The column a tab would open when it is dropped on the right edge. */
+.drop-ghost {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 5;
+  border: 1px dashed var(--accent);
+  background: color-mix(in oklch, var(--accent) 6%, transparent);
+  pointer-events: none;
+}
+
+@media (max-width: 60rem) {
+  /* A chosen layout never beats the narrow rule: the attribute selector matches
+     every layout and sits later than the override, which is equally specific. */
+  .shell,
+  .shell[data-layout] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 2fr) minmax(0, 3fr);
+    grid-template-areas:
+      'sidebar'
+      'canvas';
+  }
+
+  .shell-splitter {
+    display: none;
+  }
+
+  .sidebar {
+    border-bottom: 1px solid var(--line);
+  }
+
+  /* The list's `min-height` is declared once, on the two row stacks, above. */
+}
+
+.pane {
+  /* The clamp in the view measures the pane against the viewport, so the
+     declared size has to include the box. The 1px edge is painted inset rather
+     than as a border: a layout border would offset every pane child by a pixel,
+     breaking the shared gutter and shifting the collapsed logo toggle. */
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  box-shadow: inset 0 0 0 1px var(--line);
+  background: var(--surface);
+  overflow: hidden;
+  z-index: 1;
+  transition: box-shadow var(--duration-quick) var(--ease);
+}
+
+/* The startup shell paints the same single empty pane the loaded app starts
+   with: the header reserves its tab height even with no tabs, and only the
+   collapsed shell shows the panel toggle inside it. */
+.pane-skeleton {
+  flex: 1 1 0%;
+}
+
+.startup-pane-header .pane-panel-toggle {
+  display: none;
+}
+
+.shell[data-startup-collapsed] > .sidebar {
+  display: none;
+}
+
+.shell[data-startup-collapsed] .startup-pane-header .pane-panel-toggle {
+  display: inline-grid;
+}
+
+/* A floating pane sits over the page, so it needs to read as above it. */
+.pane[data-placement='floating'] {
+  box-shadow: inset 0 0 0 1px var(--line), 0 10px 30px oklch(0 0 0 / 0.16);
+}
+
+/* A dragged pane must stay under the pointer, so nothing animates here. The
+   transform is the only property that changes per frame, so it stays on the
+   compositor; `will-change` asks for that layer for the length of the drag. */
+.pane[data-dragging] {
+  box-shadow: inset 0 0 0 1px var(--line), 0 8px 24px oklch(0 0 0 / 0.18);
+  will-change: transform;
+}
+
+/* Only a floating panel is resizable: a slotted one takes its column's size.
+   Unpinned panels carry handles on every side and corner; a bottom-pinned one
+   omits its bottom handles, because that edge stays on the viewport bottom. */
+.pane-resize {
+  position: absolute;
+  /* The panels below are positioned too and come later in the DOM, so without
+     a z-index they paint over the handles and swallow the press. */
+  z-index: 1;
+  padding: 0;
+  border: 0;
+  background: none;
+  /* A finger resizes instead of scrolling the page. */
+  touch-action: none;
+}
+
+.pane-resize[data-edge='n'],
+.pane-resize[data-edge='s'] {
+  left: 1rem;
+  right: 1rem;
+  height: 0.375rem;
+  cursor: ns-resize;
+}
+
+.pane-resize[data-edge='n'] {
+  top: 0;
+}
+
+.pane-resize[data-edge='s'] {
+  bottom: 0;
+}
+
+.pane-resize[data-edge='e'],
+.pane-resize[data-edge='w'] {
+  top: 1rem;
+  bottom: 1rem;
+  width: 0.375rem;
+  cursor: ew-resize;
+}
+
+.pane-resize[data-edge='e'] {
+  right: 0;
+}
+
+.pane-resize[data-edge='w'] {
+  left: 0;
+}
+
+.pane-resize[data-edge='ne'],
+.pane-resize[data-edge='nw'],
+.pane-resize[data-edge='se'],
+.pane-resize[data-edge='sw'] {
+  width: 1rem;
+  height: 1rem;
+}
+
+.pane-resize[data-edge='ne'] {
+  top: 0;
+  right: 0;
+  cursor: nesw-resize;
+}
+
+.pane-resize[data-edge='nw'] {
+  top: 0;
+  left: 0;
+  cursor: nwse-resize;
+}
+
+.pane-resize[data-edge='se'] {
+  right: 0;
+  bottom: 0;
+  cursor: nwse-resize;
+}
+
+.pane-resize[data-edge='sw'] {
+  bottom: 0;
+  left: 0;
+  cursor: nesw-resize;
+}
+
+.pane-resize[data-edge='ne']::before,
+.pane-resize[data-edge='nw']::before,
+.pane-resize[data-edge='se']::before,
+.pane-resize[data-edge='sw']::before {
+  content: '';
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  transition: border-color var(--duration-quick) var(--ease);
+}
+
+.pane-resize[data-edge='ne']::before {
+  top: 3px;
+  right: 3px;
+  border-top: 2px solid var(--line);
+  border-right: 2px solid var(--line);
+}
+
+.pane-resize[data-edge='nw']::before {
+  top: 3px;
+  left: 3px;
+  border-top: 2px solid var(--line);
+  border-left: 2px solid var(--line);
+}
+
+.pane-resize[data-edge='se']::before {
+  right: 3px;
+  bottom: 3px;
+  border-right: 2px solid var(--line);
+  border-bottom: 2px solid var(--line);
+}
+
+.pane-resize[data-edge='sw']::before {
+  bottom: 3px;
+  left: 3px;
+  border-bottom: 2px solid var(--line);
+  border-left: 2px solid var(--line);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pane-resize:hover::before {
+    border-color: var(--accent);
+  }
+}
+
+.pane[data-active] {
+  box-shadow: inset 0 0 0 1px var(--accent), 0 0 0 1px var(--accent);
+}
+
+/* A tab dragged over this header would join its tabs; the whole header counts on
+   a pane that carries tabs, and the pane body detaches the tab instead. An empty
+   pane has no strip to outline, so its whole card below is the target. A floating
+   panel dropped on this header docks after its column. */
+.pane-header[data-drop-target],
+.pane-header[data-dock-target] {
+  outline: 1px dashed var(--accent);
+  outline-offset: -2px;
+}
+
+.pane[data-drop-target] {
+  outline: 1px dashed var(--accent);
+  outline-offset: -2px;
+}
+
+.pane-header {
+  /* The header wraps instead of becoming a container-type context: a narrow
+     column keeps a readable title and moves its actions under it rather than
+     squeezing the title to nothing. Never put container-type on .pane — it
+     would become the containing block for the floating geometry. */
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.5rem;
+  /* Reserve a tab's height from the first frame: 0.5rem vertical padding plus
+     the 1px edge leave the tab strip's own height inside this box, so creating
+     the first note fills it instead of growing the header and moving the body. */
+  min-height: 3rem;
+  /* The header shares the body's inset, so the tab title and the note text start
+     on the same line inside the frame. */
+  padding: 0.5rem var(--gutter);
+  border-bottom: 1px solid var(--line);
+}
+
+/* Only a floating panel moves: a docked one is fixed in its column, so tabs are
+   the things a gesture moves. */
+.pane[data-placement='floating'] .pane-header {
+  cursor: grab;
+  /* The header drags instead of scrolling the page under a finger. */
+  touch-action: none;
+}
+
+.pane[data-dragging] .pane-header {
+  cursor: grabbing;
+}
+
+/* Focus mode fixes the pane to its centered geometry, so the floating header
+   is not a drag surface there: the pointer says so and a finger may scroll. */
+.workspace-layout[data-focus] .pane[data-placement='floating'] .pane-header {
+  cursor: default;
+  touch-action: auto;
+}
+
+/* The tab strip is chrome around the editor, like a note title: it resets to
+   plain text, keeps a focus ring, and marks the tab in front with the accent.
+   The whole header drags the pane, so a tab button must stay a button. */
+.pane-tabs {
+  display: flex;
+  flex: 1 1 8rem;
+  align-items: stretch;
+  /* Tabs are separate controls, so they take the pair gap. At 0.125rem the
+     close of one tab sat closer to the next name than to its own, and the
+     strip read as one run of words. */
+  gap: 0.5rem;
+  /* The tab carries its own inset on both sides, so its surface has air around
+     the name. The strip pulls back by that same step, which keeps the first
+     name on the gutter, where the note text starts. */
+  margin-inline-start: -0.25rem;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  /* A finger scrolls the strip instead of dragging the panel. */
+  touch-action: pan-x;
+}
+
+.pane-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.pane-tab {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  /* A tab is as wide as its name needs: no minimum width, so a short title does
+     not stretch to a measure of its own. Its inset belongs to the tab, so the
+     surface has air on both sides of the name and the underline owns it too. */
+  padding-inline: 0.25rem;
+  position: relative;
+  color: var(--muted);
+  cursor: grab;
+  user-select: none;
+  border-bottom: 2px solid transparent;
+  transition:
+    color var(--duration-quick) var(--ease),
+    border-color var(--duration-quick) var(--ease),
+    background-color var(--duration-quick) var(--ease);
+}
+
+/* The pointer gets a surface mixed from the ink token, never a border: the same
+   quiet feedback a note row gives, so a tab reads as a target to click, drag or
+   press. Gated behind a real pointer, so a tap does not leave it on. */
+@media (hover: hover) and (pointer: fine) {
+  .pane-tab:hover {
+    background: color-mix(in oklch, var(--ink) 5%, transparent);
+  }
+}
+
+.pane-tab:active {
+  background: color-mix(in oklch, var(--ink) 9%, transparent);
+}
+
+/* The context trigger is a child of our tab, not the tab itself: a ui-sdk part
+   takes no custom data attributes, so the span keeps the state markers and the
+   trigger fills it and lays out the name and the close button. */
+.pane-tab-trigger {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-width: 0;
+  color: inherit;
+}
+
+/* A tab dragged inside its own strip shows where it will land: a line in the gap
+   before the tab the insertion boundary points at, or at the end of the strip. */
+.pane-tab[data-insert-before]::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: -1px;
+  width: 2px;
+  background: var(--accent);
+}
+
+.pane-tabs[data-insert-end]::after {
+  content: '';
+  flex: none;
+  width: 2px;
+  margin-inline-start: -1px;
+  background: var(--accent);
+}
+
+/* The tab left its strip while its copy is in the air; it returns on release
+   or cancel. */
+.pane-tab[data-dragging]:not([data-drag-preview]) {
+  opacity: 0.35;
+  cursor: grabbing;
+}
+
+/* The copy a tab drag carries. It reads as a floating panel from the first
+   movement, so the tab says it started floating before the release writes the
+   model. bindDragPreview keeps the copy's size inline, so the panel look wins
+   with !important. */
+[data-drag-preview][data-tab-preview] {
+  align-items: center;
+  justify-content: flex-start;
+  width: max-content !important;
+  height: auto !important;
+  min-width: 10rem;
+  padding: 0.375rem 0.75rem !important;
+  border: 1px solid var(--line) !important;
+  background: var(--surface) !important;
+  box-shadow: 0 10px 30px oklch(0 0 0 / 0.16);
+  color: var(--ink) !important;
+  cursor: grabbing;
+}
+
+[data-drag-preview][data-tab-preview] .pane-tab-close {
+  display: none;
+}
+
+/* The copy says what a release would do: join a strip, open a column, or stay
+   in its own strip. Floating keeps the resting panel border. */
+[data-drag-preview][data-tab-preview][data-drop='reorder'],
+[data-drag-preview][data-tab-preview][data-drop='group'],
+[data-drag-preview][data-tab-preview][data-drop='column'] {
+  border-color: var(--accent) !important;
+}
+
+.pane-tab[data-active] {
+  color: var(--ink);
+  border-bottom-color: var(--accent);
+}
+
+.pane-tab-name {
+  /* The tooltip trigger's own chrome is a flex button; the name is a label with
+     its own measure, so it lays out as one block line and keeps that line's
+     height instead of the trigger's 2rem. */
+  display: block;
+  height: auto;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 12rem;
+  /* No start padding: the tab's text is the pane's first text, so it sits on the
+     header's inset instead of one step inside it. */
+  padding: 0.25rem 0.25rem 0.25rem 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: grab;
+  /* A finger drags the tab to another pane instead of scrolling the strip. */
+  touch-action: none;
+}
+
+/* Inline rename from a tab's context menu. It takes the name's place so the tab
+   keeps its width, and selects the text so a rename is one keystroke away. */
+.pane-tab-rename {
+  /* Content sizing drops the input's default size=20 width, so the field takes
+     exactly the name's measure and the tab keeps its width while renaming. */
+  field-sizing: content;
+  flex: 0 1 auto;
+  max-width: 12rem;
+  margin: 0;
+  padding: 0.25rem 0.25rem 0.25rem 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  /* The tab sets user-select: none; the field needs the text selectable. */
+  user-select: text;
+}
+
+.pane-tab-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  transition: color var(--duration-quick) var(--ease);
+}
+
+/* The mark is drawn smaller than its button: the hit box stays at 1.25rem, so
+   the close control is easier to press than it looks. */
+.pane-tab-close svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pane-tab-close:hover,
+  .pane-tab-name:hover {
+    color: var(--ink);
+  }
+}
+
+.pane-tab-name:focus-visible,
+.pane-tab-close:focus-visible,
+.pane-new-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* The + closing a tab strip creates a note in that pane. Its order keeps the
+   reorder line at the end of the strip right after the last tab, before it. */
+.pane-new-tab {
+  display: grid;
+  place-items: center;
+  flex: none;
+  align-self: center;
+  order: 1;
+  width: 1.25rem;
+  height: 1.25rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color var(--duration-quick) var(--ease);
+}
+
+.pane-new-tab svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pane-new-tab:hover {
+    color: var(--ink);
+  }
+}
+
+/* Every open tab keeps its editor mounted. An inactive one stays laid out but
+   invisible, so coming back restores its undo history, cursor and scroll. */
+.pane-panels {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.pane-panel {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.pane-panel[data-inactive] {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* A minimized floating panel is its header bar: the tab strip stays in it, so
+   the bar names every note it holds instead of only the active one (the title
+   label only stands in when the panel has no tabs), and Restore brings the
+   stored size back. The strip keeps its own horizontal overflow, so a bar of
+   many tabs scrolls rather than wraps. The panels stay mounted (undo is
+   preserved) but take no layout while display: none. */
+.pane[data-minimized] .pane-panels,
+.pane[data-minimized] .pane-resize {
+  display: none;
+}
+
+.pane[data-minimized] .pane-header {
+  flex-wrap: nowrap;
+}
+
+.pane-minimized-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* An empty pane offers the app's own buttons in a centered stack inside the
+   pane body: the auto margins center the stack on both axes and also cancel the
+   body's default stretch across the inline axis, so the controls keep their own
+   measure instead of filling the pane. Everything else about them is the common
+   button — ui-sdk's frame, height and type — so each reads as the action it is,
+   not as a region. */
+.pane-empty-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.75rem;
+  /* One fixed measure, so the startup shell's ghost frames and the loaded
+     buttons keep the same box once the shortcuts arrive from the live keymap. */
+  width: 12rem;
+  margin: auto;
+  max-width: calc(100% - 2 * var(--gutter));
+}
+
+.pane-empty {
+  flex: none;
+  max-width: 100%;
+}
+
+.pane-empty-action {
+  flex: none;
+  max-width: 100%;
+}
+
+/* The empty pane offers its three actions quietly; their keys are quieter still. */
+.pane-empty-actions .pane-empty,
+.pane-empty-actions .pane-empty-action {
+  opacity: 0.7;
+}
+
+.pane-empty-shortcut {
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.6;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The startup shell's ghost of that button keeps the real label in layout (so
+   its measured width is the loaded button's) while the skeleton shows only its
+   frame; it cannot be pressed until the store is open. */
+.pane-empty-ghost {
+  pointer-events: none;
+  cursor: default;
+}
+
+.pane-empty-ghost .pane-empty-label {
+  visibility: hidden;
+}
+
+/* The editor host is appended into this shell, so the shell is what grows and
+   the surface is what scrolls inside a pane shorter than the document. */
+.editor-shell {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.editor-surface {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  /* The page gutter wraps every side of the editing surface: a code block's
+     frame ends on the same inset as the text column's start instead of running
+     into the splitter. */
+  padding: var(--gutter);
+}
+
+.ProseMirror {
+  min-height: 14rem;
+  outline: none;
+}
+
+.ProseMirror > *:first-child {
+  margin-top: 0;
+}
+
+/* Tables sit in the note's text column: the wrapper scrolls a table wider
+   than the pane, cells take the app's line and surface tokens, and the header
+   row is a tint of the ink rather than a second colour. */
+.ProseMirror .tableWrapper {
+  margin: 1rem 0;
+  overflow-x: auto;
+}
+
+.ProseMirror table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.ProseMirror th,
+.ProseMirror td {
+  position: relative;
+  box-sizing: border-box;
+  padding: 0.375rem 0.5rem;
+  border: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.ProseMirror th {
+  font-weight: 600;
+  background: color-mix(in oklch, var(--ink) 4%, transparent);
+}
+
+.ProseMirror th > p,
+.ProseMirror td > p {
+  margin: 0;
+}
+
+.ProseMirror .selectedCell {
+  background: color-mix(in oklch, var(--ink) 9%, transparent);
+}
+
+/* A column resize starts near a cell's right edge: the plugin paints the
+   handle and puts the cursor class on the editor. The handle sits on the
+   shared border and never takes the pointer, so the mousemove hit-test keeps
+   owning the gesture. */
+.ProseMirror .column-resize-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: -2px;
+  z-index: 2;
+  width: 4px;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+.ProseMirror.resize-cursor {
+  cursor: col-resize;
+}
+
+.ProseMirror .column-resize-dragging {
+  cursor: col-resize;
+  user-select: none;
+}
+
+/* ProseMirror hides the browser selection while a cell range is selected: the
+   cells paint their own `.selectedCell` surface. Clearing only the selection
+   background leaves the app's `::selection` colour behind, which turns the
+   focused cell's ink into the surface colour on that grey mix; the hidden
+   selection has to keep the text's own ink. */
+.ProseMirror-hideselection *::selection {
+  background: transparent;
+  color: var(--ink);
+}
+
+.ProseMirror-hideselection *::-moz-selection {
+  background: transparent;
+  color: var(--ink);
+}
+
+/* Syntax colours. TanStack Highlight emits stable `th-*` classes instead of
+   inline colours, and its GitHub light/dark themes are pure variable sets, so
+   the block follows the app's colour scheme without re-highlighting. These
+   values are the package's themes verbatim; regenerate them if the theme is
+   upgraded. The surface and the plain text are not theme values: the block sits
+   on `--surface` and reads at `--ink`, the app's tokens, because those two are
+   UI colours and the highlighter does not get to paint its own. */
+:root {
+  --th-attr: #0550ae;
+  --th-code-inline: #953800;
+  --th-command: #8250df;
+  --th-comment: #6e7781;
+  --th-deleted: #cf222e;
+  --th-function: #8250df;
+  --th-heading: #0550ae;
+  --th-inserted: #1a7f37;
+  --th-keyword: #cf222e;
+  --th-link: #0969da;
+  --th-literal: #0550ae;
+  --th-meta: #57606a;
+  --th-number: #0550ae;
+  --th-operator: #8250df;
+  --th-property: #0550ae;
+  --th-selector: #116329;
+  --th-string: #0a7f64;
+  --th-tag: #116329;
+  --th-type: #953800;
+  --th-variable: #953800;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --th-attr: #79c0ff;
+    --th-code-inline: #ffa657;
+    --th-command: #d2a8ff;
+    --th-comment: #8b949e;
+    --th-deleted: #ff7b72;
+    --th-function: #d2a8ff;
+    --th-heading: #79c0ff;
+    --th-inserted: #7ee787;
+    --th-keyword: #ff7b72;
+    --th-link: #58a6ff;
+    --th-literal: #79c0ff;
+    --th-meta: #8b949e;
+    --th-number: #79c0ff;
+    --th-operator: #d2a8ff;
+    --th-property: #79c0ff;
+    --th-selector: #7ee787;
+    --th-string: #a5d6ff;
+    --th-tag: #7ee787;
+    --th-type: #ffa657;
+    --th-variable: #ffa657;
+  }
+}
+
+/* A code block is a frame with a header: the file name takes its free width and
+   the controls sit at the end, so the code below scrolls sideways instead of
+   widening the pane. Its plane and its ink are the app's: a block is part of the
+   note, not a panel of the highlighter's own. */
+.code-block {
+  margin: 1rem 0;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+/* The header stays at the top of the editor's scrollport while the block is in
+   view, so a long block never takes its file name, copy and language with it.
+   It paints its own surface because the code scrolls underneath it. The inset is
+   the negative of the surface's top gutter: the scrollport pins a sticky box at
+   its content box, so `top: 0` would leave that gutter above the header, where
+   the document keeps scrolling in view. */
+.code-block-header {
+  position: sticky;
+  top: calc(-1 * var(--gutter));
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.code-block-title {
+  display: flex;
+  align-items: baseline;
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+}
+
+.code-block-name {
+  field-sizing: content;
+  flex: 0 1 auto;
+  min-width: 1ch;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+}
+
+.code-block-name-empty {
+  min-width: 7ch;
+}
+
+.code-block-name::placeholder {
+  color: var(--muted);
+}
+
+.code-block-name:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.code-block-extension {
+  flex: none;
+  color: var(--muted);
+}
+
+.code-block-actions {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 0.25rem;
+}
+
+/* The language control is a typeable combobox, and a primitive input asks for the
+   full width of its row: the actions give it a measure of its own so the file
+   name keeps the header's free width and the control keeps its place at the end. */
+.code-block-language {
+  width: 7.5rem;
+}
+
+.code-block-copy {
+  display: inline-flex;
+}
+
+.code-block pre {
+  margin: 0;
+  padding: 1rem;
+  overflow-x: auto;
+  background: none;
+  color: inherit;
+}
+
+/* ui-sdk paints a bare `code` as an inline chip: a `--ui-muted` fill and its own
+   padding, in the `components` layer. Unlayered rules win over a layer, so this
+   is where a block takes the chip back: the code is the block's text, on the
+   block's surface, starting on the frame's inset. */
+.code-block code {
+  padding: 0;
+  background: none;
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+.th-token {
+  color: var(--ink);
+}
+.th-attr {
+  color: var(--th-attr);
+}
+.th-code-inline {
+  color: var(--th-code-inline);
+}
+.th-command {
+  color: var(--th-command);
+}
+.th-comment {
+  color: var(--th-comment);
+}
+.th-deleted {
+  color: var(--th-deleted);
+}
+.th-function {
+  color: var(--th-function);
+}
+.th-heading {
+  color: var(--th-heading);
+}
+.th-inserted {
+  color: var(--th-inserted);
+}
+.th-keyword {
+  color: var(--th-keyword);
+}
+.th-link {
+  color: var(--th-link);
+}
+.th-literal {
+  color: var(--th-literal);
+}
+.th-meta {
+  color: var(--th-meta);
+}
+.th-number {
+  color: var(--th-number);
+}
+.th-operator {
+  color: var(--th-operator);
+}
+.th-property {
+  color: var(--th-property);
+}
+.th-selector {
+  color: var(--th-selector);
+}
+.th-string {
+  color: var(--th-string);
+}
+.th-tag {
+  color: var(--th-tag);
+}
+.th-type {
+  color: var(--th-type);
+}
+.th-variable {
+  color: var(--th-variable);
+}
+
+/* An image is a framed block like a code block: a sticky header with its
+   controls over a content area that pads the image from the frame. */
+.image-node {
+  margin: 1rem 0;
+  max-width: 100%;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.image-header {
+  position: sticky;
+  top: calc(-1 * var(--gutter));
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.25rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.image-content {
+  padding: 1rem;
+}
+
+.image-frame {
+  display: block;
+  max-width: 100%;
+}
+
+.image-expand {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.image-expand-icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.image-expand:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.image-node img {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  background: var(--line);
+}
+
+/* Layout only: the Input is a ui-sdk primitive and keeps its own appearance. */
+.image-caption-input {
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+
+.image-width {
+  flex: 0 1 10rem;
+  min-width: 0;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.image-width > [data-slot='slider-value'] {
+  min-width: 2.5rem;
+  text-align: end;
+}
+
+.image-align {
+  flex: none;
+}
+
+.image-align-icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.image-node[data-align='center'] .image-frame {
+  margin-inline: auto;
+}
+
+.image-node[data-align='right'] .image-frame {
+  margin-inline: auto 0;
+}
+
+/* The close control belongs to the viewport corner, not to the image card, so
+   it stays at the top-right edge however the image is sized or scrolled. */
+.image-lightbox-close {
+  position: fixed;
+  top: 0.5rem;
+  right: 0.5rem;
+  z-index: 1;
+}
+
+.image-lightbox-image {
+  display: block;
+  max-width: 100%;
+  max-height: calc(100dvh - 8rem);
+  margin: 0 auto;
+  object-fit: contain;
+  background: var(--line);
+}
+
+.image-lightbox-caption {
+  margin: 0;
+  color: var(--muted);
+  text-align: center;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
+
+/* Settings dialog.
+   Motion extends DESIGN.md's scale: tokens only, no parallel curve. Only
+   opacity and scale animate, so every frame stays on the compositor.
+   The dialog is centered, so it keeps the default transform-origin; a modal is
+   the one surface not anchored to a trigger. */
+[data-slot='dialog-content'] {
+  width: min(40rem, calc(100% - 2rem));
+  transition:
+    opacity var(--duration-ui) var(--ease-out),
+    scale var(--duration-ui) var(--ease-out);
+}
+
+[data-slot='dialog-content']:is([data-starting-style], [data-ending-style]) {
+  opacity: 0;
+  scale: 0.96;
+}
+
+/* The exit answers faster than the entrance arrives. */
+[data-slot='dialog-content'][data-ending-style] {
+  transition-duration: var(--duration-quick);
+}
+
+[data-slot='dialog-backdrop'] {
+  transition: opacity var(--duration-ui) var(--ease-out);
+}
+
+[data-slot='dialog-backdrop']:is([data-starting-style], [data-ending-style]) {
+  opacity: 0;
+}
+
+/* The delete confirmation is the same dialog language, one question wide. It
+   repeats the rules instead of grouping selectors because each popup is
+   asserted by its own selector; `motion.test.ts` holds both to one scale. */
+[data-slot='alert-dialog-content'] {
+  width: min(26rem, calc(100% - 2rem));
+  transition:
+    opacity var(--duration-ui) var(--ease-out),
+    scale var(--duration-ui) var(--ease-out);
+}
+
+[data-slot='alert-dialog-content']:is([data-starting-style], [data-ending-style]) {
+  opacity: 0;
+  scale: 0.96;
+}
+
+[data-slot='alert-dialog-content'][data-ending-style] {
+  transition-duration: var(--duration-quick);
+}
+
+[data-slot='alert-dialog-backdrop'] {
+  transition: opacity var(--duration-ui) var(--ease-out);
+}
+
+[data-slot='alert-dialog-backdrop']:is([data-starting-style], [data-ending-style]) {
+  opacity: 0;
+}
+
+/* Fewer and gentler, not zero: the movement goes, the fade stays. */
+@media (prefers-reduced-motion: reduce) {
+  [data-slot='dialog-content']:is([data-starting-style], [data-ending-style]),
+  [data-slot='alert-dialog-content']:is([data-starting-style], [data-ending-style]) {
+    scale: 1;
+  }
+}
+
+/* The question and what it costs, stacked. A part's own margins would double
+   the gap, so the copy owns the spacing and the parts keep their look. */
+.confirm-copy {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.confirm-copy > * {
+  margin: 0;
+}
+
+
+/* Settings carries a keymap: a name, its keys and two controls per row need more
+   room than a plain form, so this dialog is wider than the shared default. */
+.settings-dialog {
+  width: min(58rem, calc(100% - 2rem));
+}
+
+.image-lightbox {
+  width: min(72rem, calc(100% - 2rem));
+  max-width: none;
+  padding: 1rem;
+  gap: 0.75rem;
+}
+
+/* The scale transition would turn the card into the containing block of its
+   fixed close control for one tick, snapping it to the card before the viewport.
+   The viewer keeps the fade and drops the scale so the X starts in place. */
+.image-lightbox:is([data-starting-style], [data-ending-style]) {
+  scale: none;
+}
+
+.settings-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+/* A fixed height is the performance decision here: panels of different heights
+   would relayout the whole dialog on every tab change. The panel scrolls, so the
+   height is the room every section is given, not its content's size; the Keys
+   section is the tallest and sets it. */
+.settings-tabs {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr);
+  height: min(34rem, calc(100vh - 10rem));
+}
+
+/* Pull the tab column left by the tab's own 0.75rem inline padding, so the
+   labels line up with the dialog title while the click area keeps its size. */
+.settings-tabs > [data-slot='tabs-list'] {
+  margin-inline-start: -0.75rem;
+}
+
+/* Each section fits the fixed height; the Keys and Workspace panels scroll
+   inside their own scroll area, so the panel itself never grows a second
+   scrollbar. */
+.settings-panel {
+  min-height: 0;
+  overflow: hidden;
+  padding-inline-start: 1rem;
+}
+
+/* Data and Storage share one tab, kept as two sections with a clear break. */
+.settings-sections,
+.settings-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+/* The Workspace panel scrolls like the keymap: the saved list can grow past the
+   fixed dialog height. */
+.settings-scroll {
+  height: 100%;
+}
+
+.settings-workspace {
+  /* The scrollbar sits over the viewport's edge, so the controls keep clear of it. */
+  padding-inline-end: 0.75rem;
+}
+
+.settings-panel h3 {
+  margin: 0 0 0.5rem;
+  font-size: 0.875rem;
+}
+
+.saved-workspaces {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.saved-workspace-form,
+.saved-workspace-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.saved-workspace-field {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+.saved-workspace-field > * {
+  flex: 1;
+  min-width: 0;
+}
+
+.saved-workspace-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.saved-workspace {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-block: 0.25rem;
+}
+
+.saved-workspace-copy {
+  display: grid;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.saved-workspace-name {
+  overflow: hidden;
+  font-size: 0.875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.saved-workspace-summary {
+  font-size: 0.75rem;
+}
+
+/* The selector's menu holds saved names up to MAX_WORKSPACE_NAME; cap it so a
+   long name wraps instead of stretching past the panel. */
+.saved-workspaces-menu {
+  max-width: min(18rem, calc(100vw - 2rem));
+}
+
+.saved-workspace-actions {
+  flex-shrink: 0;
+}
+
+/* Command menu and the keymap editor.
+   ui-sdk styles the Command and Dialog parts; these rules own the app's own
+   surfaces and the keycap, which is not a ui-sdk part. */
+.command-menu {
+  width: min(36rem, calc(100% - 2rem));
+}
+
+/* The palette is the dialog: ui-sdk's Command is 22rem wide on its own, which
+   left a dead band at the right of a wider dialog and clipped every long name. */
+.command-menu [data-slot='command'] {
+  width: 100%;
+}
+
+/* One surface, not a box inside a box: the dialog draws the frame, and the
+   Command inside it gives up its own border and background. Composition decides
+   the border (as it already does for the scroll area), never the typography or
+   the colours, which stay ui-sdk's. */
+.command-palette {
+  border: 0;
+  background: none;
+}
+
+/* A scroll area inside a Command inside a Dialog would draw three frames around
+   the same content. Composition decides the border, never the typography or the
+   colours, which stay ui-sdk's. */
+.command-scroll,
+.keymap-scroll,
+.notes-scroll,
+.settings-scroll {
+  border: 0;
+}
+
+/* The fade that says "there is more" is sized by the part's own overflow
+   variables, so it disappears exactly when the list reaches its end. */
+.command-scroll::after,
+.keymap-scroll::after,
+.notes-scroll::after,
+.settings-scroll::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 1;
+  /* The part keeps these on its root and does not inherit them; the fade takes
+     the distance to the end from there. */
+  --scroll-area-overflow-y-end: inherit;
+  height: min(2rem, var(--scroll-area-overflow-y-end, 0px));
+  background: linear-gradient(to bottom, transparent, var(--surface));
+  pointer-events: none;
+}
+
+/* One page of commands fits without scrolling on a desktop window; a short
+   window scrolls inside the same box, so the dialog does not jump. */
+.command-scroll {
+  height: min(28rem, 55vh);
+}
+
+/* The scroll area owns the scrolling: ui-sdk's list keeps its own overflow off,
+   and its reveal walks up to the viewport instead. The content keeps no padding
+   of its own, so the first row sits on the input's edge like the last one does
+   on the footer's. */
+.command-scroll [data-slot='command-list'] {
+  max-height: none;
+  overflow: visible;
+}
+
+.command-scroll [data-slot='scroll-area-content'],
+.keymap-scroll [data-slot='scroll-area-content'],
+.notes-scroll [data-slot='scroll-area-content'],
+.settings-scroll [data-slot='scroll-area-content'] {
+  padding: 0;
+}
+
+/* The title names the dialog for the accessibility tree; the search field under
+   it is the visible heading, so the title stays quiet instead of competing. */
+.command-menu-title {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+
+.command-menu-footer {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.75rem 0 0;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+/* A note row of the notes palette: the title takes the free width and the
+   folder path sits beside it; a body snippet runs under both. */
+.note-search-copy {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 0.75rem;
+  row-gap: 0.125rem;
+  align-items: baseline;
+  min-width: 0;
+  flex: 1;
+}
+
+.note-search-title,
+.note-search-path,
+.note-search-snippet {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.note-search-path {
+  max-width: 12rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.note-search-snippet {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+/* The row's key group: right-aligned in the palette, and the slot the keymap's
+   rows read down. */
+.binding-keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-inline-start: auto;
+  padding-inline-start: 0.75rem;
+}
+
+/* A keycap: the keys a command answers to. Square like every other surface, and
+   quiet enough that the command's name still reads first. It is monospaced
+   because the chips are read a character at a time and compared down a column:
+   in the text face `Ctrl+K` and `Ctrl+/` were different widths, so every row
+   looked a little off and the controls beside them moved. `tabular-nums` stays
+   as the fallback's promise. */
+.binding-key {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.0625rem 0.3125rem;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.binding-key-leader {
+  color: var(--ink);
+}
+
+.binding-keys[data-empty] {
+  color: var(--muted);
+  font-style: italic;
+}
+
+/* The keymap editor, shown in Settings › Keys. The panel scrolls; the rows stay
+   one line high so a rebind is a glance, not a form. */
+.keymap {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  /* The scrollbar sits over the viewport's edge, so the controls keep clear of it. */
+  padding-inline-end: 0.75rem;
+}
+
+/* The panel gives the section its height, and the section scrolls inside it, so
+   the dialog keeps one size while the command list moves. */
+.keymap-scroll {
+  height: 100%;
+}
+
+.keymap h3,
+.keymap h4 {
+  margin: 0 0 0.25rem;
+  font-size: 0.875rem;
+}
+
+.keymap h4 {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+
+.keymap-presets,
+.keymap-leader {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.keymap-preset-actions,
+.keymap-leader-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.keymap-preset-name {
+  display: flex;
+}
+
+.keymap-preset-name > * {
+  flex: 1;
+  min-width: 0;
+}
+
+.keymap-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.keymap-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The keys hold one shared measure, so they read as a column instead of stepping
+   with the length of each chord — the palette's `Ctrl+K` and the leader's
+   `<leader>` + key were 38px apart and every group started somewhere else. A
+   chord wider than the measure still takes the room it needs: a clipped shortcut
+   lies about itself, and a rare long chord is worth one moved row. */
+.keymap-row {
+  display: grid;
+  grid-template-columns: minmax(9rem, 1fr) minmax(6rem, max-content) auto auto;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  padding-block: 0.1875rem;
+}
+
+.keymap-name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The keys are one column, and they end on one line just before the controls: the
+   gutter between a shortcut and its buttons stays the same down the list, and the
+   ragged edge lands on the chords, where it is each key's own difference. The
+   palette keeps its own right-aligned group, which needs no column to hold. */
+.keymap-row .binding-keys,
+.keymap-leader-row .binding-keys {
+  margin-inline-start: 0;
+  padding-inline-start: 0;
+}
+
+.keymap-row .binding-keys {
+  justify-content: flex-end;
+}
+
+.keymap-error {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--warning);
+  font-size: 0.75rem;
+}
+
+/* The database did not open: there is nothing behind this to click through to,
+   so the screen is the app until it is answered. It sits outside the shell and
+   keeps the page's gutter, so it can replace the startup shell in place. */
+.db-error {
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  padding: var(--gutter);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.db-error-panel {
+  display: flex;
+  width: min(34rem, 100%);
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.5rem;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.db-error-title {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+/* The browser's own words, so a maintainer can read the cause without a console:
+   the reason is the only part of this screen nobody wrote. */
+.db-error-reason {
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.db-error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: flex-end;
+}
+
+/* Vault media rows in the sidebar tree. They are shortcuts to a file in the
+   folder, never notes: same row measure and depth step as a note row, with a
+   quiet extension badge instead of an icon. */
+.vault-file {
+  min-width: 0;
+}
+
+.vault-file-row {
+  display: flex;
+  min-width: 0;
+}
+
+.vault-file-open {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 2.25rem;
+  padding: 0.375rem 0.75rem 0.375rem calc(0.5rem + var(--depth, 0) * 1.25rem);
+  border: 0;
+  border-radius: var(--radius-row);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-quick) var(--ease),
+    color var(--duration-quick) var(--ease);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .vault-file-open:hover {
+    background: color-mix(in oklch, var(--ink) 5%, transparent);
+    color: var(--ink);
+  }
+}
+
+.vault-file-open:active {
+  background: color-mix(in oklch, var(--ink) 9%, transparent);
+}
+
+.vault-file-open:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.vault-file[data-state='open'] .vault-file-name,
+.vault-file[data-state='active'] .vault-file-name {
+  color: var(--ink);
+}
+
+.vault-file[data-state='active'] .vault-file-name {
+  font-weight: 600;
+}
+
+.vault-file[data-state='active'] .vault-file-open {
+  background: color-mix(in oklch, var(--ink) 8%, transparent);
+}
+
+.vault-file-badge {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.vault-file-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A vault image, PDF or video opened in its own tab fills the pane. */
+.vault-media-view {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  align-items: center;
+  justify-content: center;
+  padding: var(--gutter);
+  overflow: auto;
+}
+
+.vault-media-image {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.vault-media-video {
+  width: 100%;
+  max-height: 100%;
+}
+
+.vault-media-pdf {
+  width: 100%;
+  height: 100%;
+  min-height: 24rem;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.vault-media-loading,
+.vault-media-error,
+.image-loading,
+.image-missing {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.image-loading {
+  min-height: 10rem;
+}
+
+.image-missing {
+  padding: 0.75rem;
+  border: 1px dashed var(--line);
+  color: var(--warning);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  word-break: break-word;
+}
+
+/* A vault video or PDF embedded in a note: its header names the file and opens
+   it in its own tab, the body plays or previews it. */
+.vault-file-embed {
+  margin: 0.75rem 0;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.vault-file-embed-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.375rem 0.5rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.vault-file-embed-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+  font-size: 0.8125rem;
+}
+
+.vault-file-embed-body {
+  display: flex;
+  min-height: 12rem;
+}
+
+.vault-file-embed-video,
+.vault-file-embed-pdf {
+  width: 100%;
+  height: 22rem;
+  border: 0;
+}
+
+/* The picker dialog for inserting a vault media file. */
+.vault-insert-dialog {
+  width: min(32rem, calc(100% - 2rem));
+}
+
+.vault-insert-list {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  max-height: 18rem;
+  overflow-y: auto;
+}
+
+.vault-insert-file {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+}
+
+.vault-insert-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.vault-insert-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vault-insert-dir {
+  font-size: 0.75rem;
+}
+
+/* Settings › Data › Vault */
+.settings-vault {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.vault-reconnect {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
