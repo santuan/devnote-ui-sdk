@@ -14,6 +14,16 @@ const WEBM_BASE64 = readFileSync(
 const PDF_BASE64 = readFileSync(
   new URL('./fixtures/vault-sample.pdf', import.meta.url),
 ).toString('base64')
+// Tiny 8x8 WebP standing in for a hex contact sheet.
+const HEX_CONTACT_SHEET_BASE64 =
+  'UklGRkQAAABXRUJQVlA4IDgAAADwAQCdASoIAAgAAgA0JaQAD4AQke47eAAA/vvVgwlbhQDqZ/T3LLEmdckHCeng2XB7AgRl++2AAA=='
+const HEX_ANNOTATION_TEXT = [
+  '[hex-annotate 0:15 · Brave Browser “Mar Chiquita | Mar Chiquita - Brave” · C:\\Users\\stn\\AppData\\Local\\hex\\annotations\\1797735625225-b027c096fbd1b32b20540f8229d7ba72.hexannotation]',
+  'Open contact-sheet.webp and frames/ in that folder before changing anything: the marks and words only make sense on the images, which can show more than the text does.',
+  'Cropped to: Brave Browser',
+  '- #1 (0:08) “En mobile, sacarle este fade blanco a transparente.”',
+  '  ① circled region x 0.40–0.47, y 0.35–0.84',
+].join('\n')
 
 type FileSpec = { path: string; encoding: 'utf8' | 'base64'; content: string }
 
@@ -56,7 +66,7 @@ async function prepareVault(page: Page, files: FileSpec[]): Promise<void> {
   }, files)
 }
 
-function installDesktopVault(): void {
+function installDesktopVault(hexContactSheetBase64: string): void {
   const ROOT = 'E2E Vault'
   const MEDIA = /\.(?:png|jpe?g|gif|webp|avif|bmp|svg|pdf|mp4|webm|mov|m4v|ogv)$/i
   type DirHandle = {
@@ -192,6 +202,10 @@ function installDesktopVault(): void {
       await directory(String(path), true)
     },
     ShowVaultItem: async () => undefined,
+    ReadHexAnnotationImage: async () => ({
+      name: 'contact-sheet.webp',
+      data: hexContactSheetBase64,
+    }),
   }
   ;(window as unknown as { go?: unknown }).go = { main: { App } }
 }
@@ -356,7 +370,7 @@ async function openSettingsData(page: Page): Promise<void> {
 }
 
 async function connectVault(page: Page): Promise<void> {
-  await page.addInitScript(installDesktopVault)
+  await page.addInitScript(installDesktopVault, HEX_CONTACT_SHEET_BASE64)
   await routeVaultFiles(page)
   await page.evaluate(() => {
     localStorage.setItem(
@@ -466,6 +480,58 @@ test('a vault folder becomes the library, writes edits to disk and returns to lo
   await expect(page.getByTestId('note-title').filter({ hasText: 'From disk' })).toHaveCount(0)
   await expect(page.getByTestId('vault-file')).toHaveCount(0)
   expect(await readVaultFile(page, 'welcome.md')).toContain('Changed outside')
+})
+
+test('pasting a hex annotation imports its contact sheet and formats the note', async ({
+  page,
+  context,
+}) => {
+  await page.goto('/')
+  await expect(page.locator('.pane-empty')).toBeVisible()
+
+  await prepareVault(page, [
+    {
+      path: 'welcome.md',
+      encoding: 'utf8',
+      content:
+        '---\ntitle: "Welcome"\nupdated: 2026-03-01T00:00:00.000Z\n---\n\nBody',
+    },
+  ])
+  await connectVault(page)
+  await page.getByTestId('note-title').filter({ hasText: 'Welcome' }).click()
+  const editor = page.locator('.pane-panel:not([data-inactive]) .ProseMirror')
+  await expect(editor).toContainText('Body')
+
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.evaluate((text) => navigator.clipboard.writeText(text), HEX_ANNOTATION_TEXT)
+  await editor.click()
+  await page.keyboard.press('Control+v')
+
+  await expect(editor).toContainText('Hex annotation · 0:15')
+  await expect(editor).toContainText('Cropped to: Brave Browser')
+  await expect(editor).toContainText('#1 (0:08) “En mobile, sacarle este fade blanco a transparente.”')
+  await expect(editor).toContainText('① circled region x 0.40–0.47, y 0.35–0.84')
+  await expect(editor).not.toContainText('Open contact-sheet.webp')
+  await expect(editor.locator('.image-node img')).toHaveAttribute(
+    'src',
+    '/vault-file?path=assets%2Fcontact-sheet.webp',
+  )
+  await expect
+    .poll(() =>
+      editor
+        .locator('.image-node img')
+        .evaluate((image: HTMLImageElement) => image.naturalWidth),
+    )
+    .toBeGreaterThan(0)
+
+  const expectedBytes = Array.from(Buffer.from(HEX_CONTACT_SHEET_BASE64, 'base64'))
+  await expect
+    .poll(() => readVaultBytes(page, 'assets/contact-sheet.webp'), { timeout: 10_000 })
+    .toEqual(expectedBytes)
+  await expect
+    .poll(() => readVaultFile(page, 'welcome.md'), { timeout: 10_000 })
+    .toContain('![Hex annotation · 0:15](assets/contact-sheet.webp)')
+  await expect(page.getByTestId('folder-title').filter({ hasText: 'assets' })).toBeVisible()
 })
 
 test('vault images, PDFs and video open in their own tabs and are inserted into notes from Tiptap', async ({

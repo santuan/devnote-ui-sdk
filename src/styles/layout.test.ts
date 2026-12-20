@@ -112,7 +112,7 @@ describe('shell', () => {
     expect(rule(css, '.folder-row').get('padding-inline-start')).toContain('0.5rem')
     expect(notesApp).toContain('class="notes-scroll"')
     expect(notesApp).toContain('<ScrollAreaScrollbar orientation="vertical">')
-    expect(notesApp).toContain('ref={(element) => {\n            rowsElement = element')
+    expect(notesApp).toMatch(/ref=\{\(element\) => \{\s*rowsElement = element/)
   })
 
   test('only the sidebar and the editor scroll natively', () => {
@@ -296,12 +296,25 @@ describe('workspace layouts', () => {
     expect(maybeBlock(css, ".shell[data-layout='focus'] .sidebar")).not.toContain('padding')
   })
 
-  test('the narrow row stack keeps the list from collapsing to nothing', () => {
-    const row = block(css, '.shell[data-stacked] .notes-scroll')
-
-    expect(row).toContain('min-height: 6rem')
-    expect(css.match(/min-height: 6rem/g)).toHaveLength(1)
+  test('stacked hides any direct sidebar and leaves the canvas the whole shell', () => {
+    expect(rule(css, '.shell[data-stacked] > .sidebar').get('display')).toBe('none')
+    expect(css).not.toContain('.shell[data-stacked] .notes-scroll')
+    expect(css, 'the narrow list floor came back').not.toContain('min-height: 6rem')
     expect(rule(css, '.notes-scroll').get('min-height')).toBe('0')
+  })
+
+  test('stacked paints only the active pane, filling the canvas instead of stacking vertically', () => {
+    expect(notePanes).toContain('data-stacked={props.stacked() || undefined}')
+    expect(rule(css, '.workspace-layout[data-stacked]').size).toBe(0)
+    expect(block(css, '.workspace-layout[data-stacked] .pane:not([data-active])')).toContain(
+      'display: none',
+    )
+    expect(block(css, '.workspace-layout[data-focus] .pane:not([data-active])')).toContain(
+      'display: none',
+    )
+    expect(notePanes).toContain('if (props.stacked()) {')
+    expect(notePanes).toContain("return 'order:0;flex:1 1 0%;min-width:0'")
+    expect(notePanes).toContain('stacked={props.stacked}')
   })
 
   test('every layout keeps the sidebar splitter', () => {
@@ -309,17 +322,44 @@ describe('workspace layouts', () => {
     expect(notesApp).toMatch(/<Show when=\{!stacked\(\) && !collapsed\(\)\}>\s*<Splitter/)
   })
 
-  test('the narrow query wins over a chosen layout', () => {
+  test('the narrow query wins over a chosen layout and paints the canvas full height', () => {
     // Media queries add no specificity, so the strong base selector has to be
     // repeated inside the query; otherwise a 900px window keeps two columns
-    // whenever the chosen layout is right.
+    // whenever the chosen layout is right. Stacked, the notes panel is an
+    // offcanvas drawer, so the shell keeps only the canvas row.
     const narrow = css.slice(css.indexOf('@media (max-width: 60rem)'))
     expect(narrow).toContain('.shell[data-layout]')
     const shellRule = narrow.slice(0, narrow.indexOf('.shell-splitter'))
-    expect(shellRule).toContain('grid-template-rows: minmax(0, 2fr) minmax(0, 3fr)')
-    expect(shellRule).toContain("'sidebar'")
-    expect(shellRule).toContain("'canvas'")
-    expect(shellRule).not.toContain("'top'")
+    expect(shellRule).toContain('grid-template-columns: minmax(0, 1fr)')
+    expect(shellRule).toContain('grid-template-rows: minmax(0, 1fr)')
+    expect(shellRule).toContain("grid-template-areas: 'canvas'")
+    expect(shellRule).not.toContain("'sidebar'")
+    expect(shellRule).not.toContain('border-bottom')
+  })
+
+  test('the stacked notes panel opens offcanvas from a transient state', () => {
+    expect(notesApp).toContain("from '@ui-sdk/solid/drawer'")
+    expect(notesApp).toContain(
+      '<Drawer open={mobileSidebarOpen()} onOpenChange={setMobileSidebarOpen} side="start">',
+    )
+    expect(notesApp).toContain('<DrawerBackdrop />')
+    expect(notesApp).toContain('<DrawerContent class="sidebar-drawer">')
+    expect(notesApp).toContain(
+      "<DrawerTitle class=\"visually-hidden\">{t('app.notesSidebar')}</DrawerTitle>",
+    )
+    expect(notesApp).toContain('const [mobileSidebarOpen, setMobileSidebarOpen] = createSignal(false')
+    expect(notesApp).toMatch(
+      /const sidebarVisible = \(\) =>[\s\S]{0,80}stacked\(\)[\s\S]{0,80}mobileSidebarOpen\(\)[\s\S]{0,80}!collapsed\(\)/,
+    )
+    expect(notesApp).toContain('pressed={sidebarVisible()}')
+    expect(notesApp).toContain('onPressedChange={(pressed) => setSidebarVisible(pressed)}')
+
+    const drawer = rule(css, '.sidebar-drawer')
+    expect(drawer.get('padding')).toBe('0')
+    expect(drawer.get('gap')).toBe('0')
+    expect(drawer.get('overflow')).toBe('hidden')
+    expect(rule(css, '.sidebar-drawer > .sidebar').get('flex')).toBe('1 1 0%')
+    expect(rule(css, '.sidebar-drawer > .sidebar').get('min-height')).toBe('0')
   })
 
   test('the startup shell and the app paint the same layout', () => {

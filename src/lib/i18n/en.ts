@@ -39,6 +39,7 @@ export const en = {
   'panel.noteListAria': 'Note list',
   'panel.rowStateActive': 'Open in the active pane',
   'panel.rowStateOpen': 'Open in a pane',
+  'panel.listMenuAria': 'List actions',
 
   'action.cancel': 'Cancel',
   'action.delete': 'Delete',
@@ -48,6 +49,7 @@ export const en = {
   'action.close': 'Close',
   'action.undo': 'Undo',
 
+  'folder.menuAria': (p: I18nParams) => `Actions for ${p.name}`,
   'folder.renameLabel': (p: I18nParams) => `Rename ${p.name}`,
   'folder.collapse': (p: I18nParams) => `Collapse ${p.name}`,
   'folder.expand': (p: I18nParams) => `Expand ${p.name}`,
@@ -67,6 +69,7 @@ export const en = {
   'folder.nameReserved': 'That name is reserved by Windows.',
 
   'note.untitled': 'Untitled',
+  'note.menuAria': (p: I18nParams) => `Actions for ${p.title}`,
   'note.renameLabel': (p: I18nParams) => `Rename ${p.title}`,
   'note.pinLabel': (p: I18nParams) => `Pin ${p.title}`,
   'note.deleteLabel': (p: I18nParams) => `Delete ${p.title}`,
@@ -98,6 +101,8 @@ export const en = {
   'pane.title': 'Note pane',
   'pane.tabsAria': 'Notes in this pane',
   'pane.empty': 'Empty panel',
+  'pane.switch': 'Switch pane',
+  'pane.switchItem': 'Pane {index}: {title}',
   'pane.floatDragTitle': 'Drag to move this floating panel',
   'pane.minimize': 'Minimize panel',
   'pane.restore': 'Restore panel',
@@ -335,6 +340,7 @@ export const en = {
   'import.error.entryTooLarge': 'a file in the archive is larger than the import allows',
   'import.error.totalTooLarge': 'the archive expands beyond the import limit',
 
+  'vault.menuAria': (p: I18nParams) => `Actions for ${p.name}`,
   'vault.mediaLoading': 'Loading file…',
   'vault.mediaUnavailable': (p: I18nParams) => `Could not open “${p.name}” from the vault.`,
   'vault.assetMissing': (p: I18nParams) => `Vault file unavailable: ${p.path}`,
@@ -366,6 +372,8 @@ export const en = {
     'Choose a supported image file (PNG, JPG, GIF, WebP, AVIF, SVG, BMP or ICO).',
   'vault.imageImportFailed': (p: I18nParams) =>
     `Could not copy the image into the vault: ${p.reason}`,
+  'hex.annotationError': (p: I18nParams) =>
+    `Could not import the hex annotation image: ${p.reason}`,
   'vault.failures': (p: I18nParams) =>
     `${p.count} ${Number(p.count) === 1 ? 'vault file' : 'vault files'} could not be read.`,
 

@@ -194,18 +194,21 @@ const STARTUP_HINT_SCRIPT = `(() => {
   const capped = Math.min(720, Math.max(300, viewport * 0.55))
   const sidebarPx = Math.min(width, capped)
   shell.setAttribute('data-layout', layout)
-  if (collapsed) {
+  if (viewport <= 960) {
+    // Stacked, the notes panel is an offcanvas drawer: the shell is the canvas
+    // and the pane header keeps the only logo toggle. The saved sidebar width
+    // is not reserved.
+    shell.setAttribute('data-startup-collapsed', '')
+    shell.setAttribute('data-stacked', '')
+    shell.style.gridTemplateColumns = 'minmax(0,1fr)'
+    shell.style.gridTemplateRows = 'minmax(0,1fr)'
+    shell.style.gridTemplateAreas = "'canvas'"
+  } else if (collapsed) {
     shell.setAttribute('data-startup-collapsed', '')
     shell.removeAttribute('data-stacked')
     shell.style.gridTemplateColumns = 'minmax(0,1fr)'
     shell.style.gridTemplateRows = 'minmax(0,1fr)'
     shell.style.gridTemplateAreas = "'canvas'"
-  } else if (viewport <= 960) {
-    shell.removeAttribute('data-startup-collapsed')
-    shell.setAttribute('data-stacked', '')
-    shell.style.gridTemplateColumns = ''
-    shell.style.gridTemplateRows = ''
-    shell.style.gridTemplateAreas = ''
   } else {
     shell.removeAttribute('data-startup-collapsed')
     shell.removeAttribute('data-stacked')
@@ -273,18 +276,22 @@ function Startup() {
   // jump horizontally, disappear, or change sides when the workspace row arrives.
   const hint = readSidebarHint()
   const viewport = typeof window === 'undefined' ? 0 : document.documentElement.clientWidth
-  const columns = hint.collapsed
-    ? COLLAPSED_SHELL_STYLE
-    : startupColumns(hint.width, viewport)
-  // The narrow window is the only thing that forces one column.
-  const stacked = !hint.collapsed && viewport > 0 && viewport <= STACK_BELOW
+  // Narrow viewports stack: the notes panel is an offcanvas drawer, so the
+  // startup shell paints the same full-canvas geometry as the collapsed shell.
+  const stacked = viewport > 0 && viewport <= STACK_BELOW
+  const columns =
+    stacked || hint.collapsed
+      ? COLLAPSED_SHELL_STYLE
+      : startupColumns(hint.width, viewport)
   const focusMode = hint.layout === 'focus'
   const focus = focusMode && viewport > STACK_BELOW
-  // `--splitter` is 10px; the open shell is sidebar + splitter + canvas.
-  const sidebarShown = hint.collapsed
-    ? 0
-    : Math.min(hint.width, Math.min(MAX_SIDEBAR, Math.max(MIN_SIDEBAR, viewport * 0.55)))
-  const canvasWidth = viewport - (hint.collapsed ? 0 : sidebarShown + 10)
+  // `--splitter` is 10px; the open shell is sidebar + splitter + canvas. Stacked
+  // has no sidebar track, so the canvas is the window.
+  const sidebarShown =
+    stacked || hint.collapsed
+      ? 0
+      : Math.min(hint.width, Math.min(MAX_SIDEBAR, Math.max(MIN_SIDEBAR, viewport * 0.55)))
+  const canvasWidth = viewport - (stacked || hint.collapsed ? 0 : sidebarShown + 10)
   const focusStyle = focus
     ? `order:2;flex:0 1 ${fitFocusWidth(hint.focusWidth, canvasWidth)}px;min-width:0;margin-inline:auto`
     : undefined
@@ -294,6 +301,7 @@ function Startup() {
       style={columns}
       data-layout={hint.layout}
       data-stacked={stacked || undefined}
+      data-startup-collapsed={stacked || hint.collapsed ? '' : undefined}
     >
       {focusMode ? (
         <div class="focus-logo">
@@ -307,7 +315,7 @@ function Startup() {
           </button>
         </div>
       ) : null}
-      {hint.collapsed ? null : (
+      {!stacked && !hint.collapsed ? (
         <aside class="sidebar" aria-label={t('app.notesSidebar')} aria-busy="true">
           {/* The panel's chrome, in the order and view the hint saved: the
               loaded app replaces these boxes in place, so the swap cannot move
@@ -375,7 +383,7 @@ function Startup() {
             </p>
           </div>
         </aside>
-      )}
+      ) : null}
       <section class="canvas" aria-label={t('app.workspace')} aria-busy="true">
         {/* The loaded workspace starts as one active empty pane, with a 2rem
             "New note" action centred in its body. Reserve that pane, frame and

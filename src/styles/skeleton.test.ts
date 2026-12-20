@@ -49,6 +49,7 @@ describe('startup skeleton', () => {
     expect(block('.pane-header')).toMatch(/min-height:\s*3rem;/)
     expect(block('.startup-pane-header .pane-panel-toggle')).toMatch(/display:\s*none;/)
     expect(block('.shell[data-startup-collapsed] > .sidebar')).toMatch(/display:\s*none;/)
+    expect(block('.shell[data-stacked] > .sidebar')).toMatch(/display:\s*none;/)
     expect(block('.shell[data-startup-collapsed] .startup-pane-header .pane-panel-toggle')).toMatch(
       /display:\s*inline-grid;/,
     )
@@ -63,6 +64,17 @@ describe('startup skeleton', () => {
     expect(block('.panel-status')).toMatch(/display:\s*flex;/)
   })
 
+  test('the stacked startup shell paints the full canvas with the pane-header toggle and no sidebar track', () => {
+    expect(startup).toContain('viewport > 0 && viewport <= STACK_BELOW')
+    expect(startup).toContain('stacked || hint.collapsed')
+    expect(startup).toContain("data-startup-collapsed={stacked || hint.collapsed ? '' : undefined}")
+    expect(startup).toContain('data-stacked={stacked || undefined}')
+    expect(startup).toContain('{!stacked && !hint.collapsed ? (')
+    // Stacked, the panel is an offcanvas drawer in the loaded app, so the startup
+    // shell never reserves a sidebar box (which would jump on the swap).
+    expect(startup).not.toContain('@ui-sdk/solid/drawer')
+  })
+
   test('the hint script applies layout, width, collapse, stacking and tab order before the app loads', () => {
     expect(startup).toContain("shell.setAttribute('data-layout', layout)")
     expect(startup).toContain("shell.setAttribute('data-startup-collapsed', '')")
@@ -70,6 +82,7 @@ describe('startup skeleton', () => {
     expect(startup).toContain('shell.style.gridTemplateColumns')
     expect(startup).toContain('shell.style.gridTemplateRows = \'minmax(0,1fr)\'')
     expect(startup).toContain("shell.style.gridTemplateAreas = \"'canvas'\"")
+    expect(startup).toContain('viewport <= 960')
     expect(startup).toContain("hint.layout === 'focus'")
     expect(startup).toContain('hint.focusWidth')
     expect(startup).toContain("workspace.setAttribute('data-focus', '')")

@@ -17,6 +17,8 @@ type SavedWorkspacesControlProps = {
   workspace: WorkspaceApi
   /** Opens Settings › Workspace, where the current view gets its name and save. */
   onManage: () => void
+  /** Runs after a saved view was chosen; the stacked drawer closes on navigation. */
+  onSwitched?: () => void
 }
 
 export const SWITCH_PREFIX = 'switch:'
@@ -42,6 +44,7 @@ export function SavedWorkspacesControl(props: SavedWorkspacesControlProps) {
     }
     if (value.startsWith(SWITCH_PREFIX)) {
       props.workspace.switchSaved(value.slice(SWITCH_PREFIX.length))
+      props.onSwitched?.()
     }
   }
 
@@ -78,8 +81,18 @@ export function SavedWorkspacesControl(props: SavedWorkspacesControlProps) {
         />
         <TooltipContent>{t('settings.saved.regionAria')}</TooltipContent>
       </Tooltip>
-      <Menu controller={menu} onOpenChange={(next) => setOpen(next)} onAction={choose}>
-        <MenuContent align="start" class="saved-workspaces-menu" finalFocus={() => button}>
+      <Menu
+        controller={menu}
+        presentation="auto"
+        onOpenChange={(next) => setOpen(next)}
+        onAction={choose}
+      >
+        <MenuContent
+          align="start"
+          class="saved-workspaces-menu sidebar-menu"
+          aria-label={t('settings.saved.regionAria')}
+          finalFocus={() => button}
+        >
           <MenuGroup>
             <MenuGroupLabel>{t('settings.saved.regionAria')}</MenuGroupLabel>
             <Show

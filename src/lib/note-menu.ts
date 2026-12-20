@@ -1,5 +1,6 @@
 import type { Editor, JSONContent } from '@tiptap/core'
 import type { MenuData } from '@ui-sdk/solid/menu'
+import { pasteHexAnnotationFromMenu } from './hex-annotation-paste'
 import { locale, t } from './i18n'
 import { requestImageFileInsert, requestVaultInsert } from './vault/insert-request'
 
@@ -220,6 +221,7 @@ async function paste(editor: Editor, plain: boolean): Promise<void> {
     return
   }
   if (!content) return
+  if (await pasteHexAnnotationFromMenu(editor, content)) return
   editor.chain().focus().insertContent(plainTextContent(content)).run()
 }
 

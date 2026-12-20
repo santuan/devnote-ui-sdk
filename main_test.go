@@ -188,6 +188,74 @@ func TestVaultWriteBytesWritesDecodedBytesAndValidatesPath(t *testing.T) {
 	}
 }
 
+func TestHexAnnotationImageBindingReadsOnlyBundlesUnderHexAnnotations(t *testing.T) {
+	cache := t.TempDir()
+	t.Setenv("XDG_CACHE_HOME", cache)
+	t.Setenv("LOCALAPPDATA", cache)
+	t.Setenv("LocalAppData", cache)
+	root := filepath.Join(cache, "hex", "annotations")
+	bundle := filepath.Join(root, "1797735625225-b027c096fbd1b32b20540f8229d7ba72.hexannotation")
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	must(os.MkdirAll(bundle, 0o755))
+	sheet := []byte("RIFF....WEBP")
+	must(os.WriteFile(filepath.Join(bundle, "contact-sheet.webp"), sheet, 0o644))
+	must(os.MkdirAll(filepath.Join(root, "notes"), 0o755))
+	must(os.WriteFile(filepath.Join(root, "notes", "contact-sheet.webp"), []byte("secret"), 0o644))
+	must(os.MkdirAll(filepath.Join(root, "nested", "bundle.hexannotation"), 0o755))
+	must(os.WriteFile(filepath.Join(root, "nested", "bundle.hexannotation", "contact-sheet.webp"), []byte("nested"), 0o644))
+
+	app := &App{}
+	picked := app.ReadHexAnnotationImage(bundle)
+	if picked.Error != "" || picked.Name != "contact-sheet.webp" || string(picked.Data) != string(sheet) {
+		t.Fatalf("unexpected contact sheet: %+v", picked)
+	}
+	for _, bad := range []string{
+		"",
+		filepath.Join(root, "..", "elsewhere.hexannotation"),
+		filepath.Join(root, "notes", "other.hexannotation"),
+		filepath.Join(root, "nested", "bundle.hexannotation"),
+		filepath.Join(root, "not-a-bundle"),
+	} {
+		result := app.ReadHexAnnotationImage(bad)
+		if result.Error == "" || len(result.Data) != 0 {
+			t.Errorf("expected %q to be refused: %+v", bad, result)
+		}
+	}
+	missing := app.ReadHexAnnotationImage(filepath.Join(root, "1797735625225-00000000000000000000000000000000.hexannotation"))
+	if missing.Error == "" || len(missing.Data) != 0 {
+		t.Fatalf("expected a missing bundle to be refused: %+v", missing)
+	}
+}
+
+func TestHexAnnotationImageBindingRefusesSymlinkEscape(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("symlink creation needs privileges on Windows")
+	}
+	cache := t.TempDir()
+	t.Setenv("XDG_CACHE_HOME", cache)
+	root := filepath.Join(cache, "hex", "annotations")
+	bundle := filepath.Join(root, "1797735625225-b027c096fbd1b32b20540f8229d7ba72.hexannotation")
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	must(os.MkdirAll(bundle, 0o755))
+	secret := filepath.Join(t.TempDir(), "secret.webp")
+	must(os.WriteFile(secret, []byte("secret"), 0o644))
+	must(os.Symlink(secret, filepath.Join(bundle, "contact-sheet.webp")))
+	result := (&App{}).ReadHexAnnotationImage(bundle)
+	if result.Error == "" || len(result.Data) != 0 {
+		t.Fatalf("expected a symlinked contact sheet to be refused: %+v", result)
+	}
+}
+
 func TestReadPickedFileReturnsBytesOrAnError(t *testing.T) {
 	root := t.TempDir()
 	path := filepath.Join(root, "photo.png")

@@ -41,6 +41,7 @@ export const es: Record<MessageKey, Message> = {
   'panel.noteListAria': 'Lista de notas',
   'panel.rowStateActive': 'Abierta en el panel activo',
   'panel.rowStateOpen': 'Abierta en un panel',
+  'panel.listMenuAria': 'Acciones de la lista',
 
   'action.cancel': 'Cancelar',
   'action.delete': 'Eliminar',
@@ -50,6 +51,7 @@ export const es: Record<MessageKey, Message> = {
   'action.close': 'Cerrar',
   'action.undo': 'Deshacer',
 
+  'folder.menuAria': (p: I18nParams) => `Acciones para ${p.name}`,
   'folder.renameLabel': (p: I18nParams) => `Renombrar ${p.name}`,
   'folder.collapse': (p: I18nParams) => `Contraer ${p.name}`,
   'folder.expand': (p: I18nParams) => `Expandir ${p.name}`,
@@ -70,6 +72,7 @@ export const es: Record<MessageKey, Message> = {
   'folder.nameReserved': 'Windows reserva ese nombre.',
 
   'note.untitled': 'Sin título',
+  'note.menuAria': (p: I18nParams) => `Acciones para ${p.title}`,
   'note.renameLabel': (p: I18nParams) => `Renombrar ${p.title}`,
   'note.pinLabel': (p: I18nParams) => `Fijar ${p.title}`,
   'note.deleteLabel': (p: I18nParams) => `Eliminar ${p.title}`,
@@ -101,6 +104,8 @@ export const es: Record<MessageKey, Message> = {
   'pane.title': 'Panel de nota',
   'pane.tabsAria': 'Notas en este panel',
   'pane.empty': 'Panel vacío',
+  'pane.switch': 'Cambiar de panel',
+  'pane.switchItem': 'Panel {index}: {title}',
   'pane.floatDragTitle': 'Arrastra para mover este panel flotante',
   'pane.minimize': 'Minimizar panel',
   'pane.restore': 'Restaurar panel',
@@ -346,6 +351,7 @@ export const es: Record<MessageKey, Message> = {
   'import.error.entryTooLarge': 'un archivo del comprimido supera el tamaño permitido para importar',
   'import.error.totalTooLarge': 'el comprimido se expande por encima del límite de importación',
 
+  'vault.menuAria': (p: I18nParams) => `Acciones para ${p.name}`,
   'vault.mediaLoading': 'Cargando archivo…',
   'vault.mediaUnavailable': (p: I18nParams) => `No se pudo abrir «${p.name}» desde la bóveda.`,
   'vault.assetMissing': (p: I18nParams) => `Archivo de la bóveda no disponible: ${p.path}`,
@@ -378,6 +384,8 @@ export const es: Record<MessageKey, Message> = {
     'Elige un archivo de imagen compatible (PNG, JPG, GIF, WebP, AVIF, SVG, BMP o ICO).',
   'vault.imageImportFailed': (p: I18nParams) =>
     `No se pudo copiar la imagen a la bóveda: ${p.reason}`,
+  'hex.annotationError': (p: I18nParams) =>
+    `No se pudo importar la imagen de la anotación hex: ${p.reason}`,
   'vault.failures': (p: I18nParams) =>
     `${p.count} ${Number(p.count) === 1 ? 'archivo de la bóveda' : 'archivos de la bóveda'} no se pudieron leer.`,
 

@@ -302,6 +302,82 @@ test('Focus has no 1200px cap and only keeps the exit control clear', async ({ p
   ).toBeLessThan(3)
 })
 
+test('stacked paints one active pane with the switcher, and desktop restores the columns', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('/')
+  await expect(page.locator('.pane-empty')).toBeVisible()
+  await page.locator('.pane-empty').click()
+  await expect(page.getByTestId('pane-tab')).toHaveCount(1)
+  await page.getByTestId('pane-tab').click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Open in a new pane' }).click()
+
+  await expect(page.locator('.pane[data-placement="column"]')).toHaveCount(2)
+  await expect(page.locator('.pane:visible')).toHaveCount(2)
+  await expect(page.getByTestId('pane-switcher')).toHaveCount(0)
+
+  await page.setViewportSize({ width: 900, height: 720 })
+  await expect(page.getByTestId('workspace-layout')).toHaveAttribute('data-stacked', '')
+  await expect(page.locator('.pane')).toHaveCount(2)
+  await expect(page.locator('.pane:visible')).toHaveCount(1)
+  await expect(page.getByTestId('pane-switcher')).toBeVisible()
+  const canvas = (await page.locator('.canvas').boundingBox())!
+  const active = (await page.locator('.pane[data-active]').boundingBox())!
+  expect(Math.abs(active.x - canvas.x)).toBeLessThan(3)
+  expect(Math.abs(active.width - canvas.width)).toBeLessThan(3)
+  expect(Math.abs(active.height - canvas.height)).toBeLessThan(3)
+
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await expect(page.getByTestId('pane-switcher')).toHaveCount(0)
+  await expect(page.locator('.pane:visible')).toHaveCount(2)
+})
+
+test('a floating pane paints as the full canvas pane while stacked and keeps its desktop box', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('/')
+  await expect(page.locator('.pane-empty')).toBeVisible()
+  await page.locator('.pane-empty').click()
+  await expect(page.getByTestId('pane-tab')).toHaveCount(1)
+  await page.getByTestId('pane-tab').click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Float this note' }).click()
+
+  const floating = page.locator('.pane[data-placement="floating"]')
+  await expect(floating).toHaveCount(1)
+  const before = (await floating.boundingBox())!
+  await expect(page.getByTestId('minimize-pane')).toHaveCount(1)
+  await expect(page.getByTestId('resize-pane')).toHaveCount(1)
+
+  await page.setViewportSize({ width: 900, height: 720 })
+  await expect(page.getByTestId('workspace-layout')).toHaveAttribute('data-stacked', '')
+  const canvas = (await page.locator('.canvas').boundingBox())!
+  const stacked = (await floating.boundingBox())!
+  expect(Math.abs(stacked.x - canvas.x)).toBeLessThan(3)
+  expect(Math.abs(stacked.width - canvas.width)).toBeLessThan(3)
+  expect(Math.abs(stacked.height - canvas.height)).toBeLessThan(3)
+  await expect(page.getByTestId('minimize-pane')).toHaveCount(0)
+  await expect(page.locator('.pane-resize')).toHaveCount(0)
+  await expect(floating.locator('.pane-header')).not.toHaveAttribute('title')
+
+  // The header is no drag surface while stacked: the stored floating box stays put.
+  const header = (await floating.locator('.pane-header').boundingBox())!
+  await page.mouse.move(header.x + header.width / 2, header.y + header.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(header.x + header.width / 2 + 90, header.y + header.height / 2 + 60, {
+    steps: 8,
+  })
+  await page.mouse.up()
+
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await expect(floating).toHaveCount(1)
+  const after = (await floating.boundingBox())!
+  expect(Math.round(after.x)).toBe(Math.round(before.x))
+  expect(Math.round(after.y)).toBe(Math.round(before.y))
+  await expect(page.getByTestId('minimize-pane')).toHaveCount(1)
+})
+
 test('a narrow window wins over Focus mode, and keeps it for the wide one', async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('.pane-empty')).toBeVisible()

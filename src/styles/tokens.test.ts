@@ -421,7 +421,7 @@ const ACTIONS_HOVER = '.note-row:hover .note-actions'
 function noteActionsMarkup(source: string): string {
   const start = source.indexOf('class="note-actions"')
   expect(start, 'the note row lost its actions').toBeGreaterThan(-1)
-  const end = source.indexOf('</MenuContextTrigger>', start)
+  const end = source.indexOf('</ContextMenuArea>', start)
   expect(end, 'the note actions are unterminated').toBeGreaterThan(start)
   return source.slice(start, end)
 }

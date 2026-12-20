@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
+import { translate } from '../lib/i18n'
 
 // The floating geometry and the keyboard path of a panel have no DOM test here,
 // so the source and the stylesheet are the evidence for these invariants.
@@ -45,14 +46,19 @@ describe('floating panel docking', () => {
     expect(panes).toContain('props.workspace.moveNoteToPane(props.paneId, noteId, target.paneId)')
   })
 
-  test('a floating pane hides its minimize control in Focus mode', () => {
-    expect(panes).toContain("placement()?.kind === 'floating' && !props.focusMode()")
+  test('a floating pane hides its minimize control in Focus mode and stacked', () => {
+    expect(panes).toContain(
+      "placement()?.kind === 'floating' && !props.focusMode() && !props.stacked()",
+    )
     expect(panes).toContain('data-testid="minimize-pane"')
   })
 
-  test('Focus mode turns off the invisible floating-header drag', () => {
+  test('Focus mode and stacked turn off the invisible floating-header drag', () => {
     expect(panes).toContain('if (props.focusMode()) return')
-    expect(panes).toContain("placement()?.kind === 'floating' && !props.focusMode()")
+    expect(panes).toContain('if (props.stacked()) return')
+    expect(panes).toContain(
+      "placement()?.kind === 'floating' && !props.focusMode() && !props.stacked()",
+    )
   })
 })
 
@@ -346,14 +352,112 @@ describe('the pane header', () => {
   })
 })
 
+describe('the stacked one-pane layout', () => {
+  test('stacked hides inactive panes instead of stacking them vertically', () => {
+    expect(css).toMatch(
+      /\.workspace-layout\[data-stacked\] \.pane:not\(\[data-active\]\) \{[^}]*display:\s*none/,
+    )
+    expect(css).not.toMatch(/\.workspace-layout\[data-stacked\] \{[^}]*flex-direction:\s*column/)
+    expect(css).not.toMatch(/\.workspace-layout\[data-stacked\] \{[^}]*row-gap/)
+  })
+
+  test('the active stacked pane fills the canvas and inactive panes keep no inline geometry', () => {
+    expect(panes).toContain('if (props.stacked()) {')
+    expect(panes).toContain("if (!isActive()) return ''")
+    expect(panes).toContain("return 'order:0;flex:1 1 0%;min-width:0'")
+    expect(panes).toContain('stacked={props.stacked}')
+  })
+
+  test('stacked disables pane drag, pane resize and tab drag gestures', () => {
+    const drag = panes.slice(panes.indexOf('function startDrag'), panes.indexOf('function toggleMinimized'))
+    const tabDrag = panes.slice(panes.indexOf('function startTabDrag'), panes.indexOf('function startResize'))
+    const resize = panes.slice(panes.indexOf('function startResize'), panes.indexOf('function resizeFromKeyboard'))
+
+    expect(drag).toContain('if (props.stacked()) return')
+    expect(tabDrag).toContain('if (props.stacked()) return')
+    expect(resize).toContain('if (props.stacked()) return')
+  })
+
+  test('floating panes paint as normal panes while stacked, without drag, resize or minimize', () => {
+    expect(css).toMatch(
+      /\.workspace-layout\[data-stacked\] \.pane\[data-placement='floating'\] \.pane-header \{[^}]*cursor:\s*default/,
+    )
+    expect(panes).toContain(
+      "placement()?.kind === 'floating' && !props.focusMode() && !props.stacked()",
+    )
+    expect(panes).toContain('<Show when={!props.stacked()}>')
+    const minimized = panes.slice(
+      panes.indexOf('const minimized = () =>'),
+      panes.indexOf('const pinnedBottom = () =>'),
+    )
+    expect(minimized).toContain('if (props.stacked()) return false')
+  })
+})
+
+describe('the stacked pane switcher', () => {
+  test('the active stacked header carries the switcher between the tabs and minimize', () => {
+    expect(panes).toContain('props.stacked() && isActive()')
+    expect(panes).toContain('data-testid="pane-switcher"')
+    expect(panes).toContain('<Icon name="workspaces" />')
+    expect(panes).toContain("aria-label={t('pane.switch')}")
+    expect(panes).toContain("<TooltipContent>{t('pane.switch')}</TooltipContent>")
+
+    const navEnd = panes.indexOf('</nav>')
+    const switcher = panes.indexOf('data-testid="pane-switcher"')
+    const minimize = panes.indexOf('data-testid="minimize-pane"')
+    expect(switcher).toBeGreaterThan(navEnd)
+    expect(switcher).toBeLessThan(minimize)
+  })
+
+  test('the switcher menu presents auto, lists visual panes and activates the choice', () => {
+    expect(panes).toContain('createMenuController()')
+    expect(panes).toMatch(/<Menu[\s\S]{0,200}presentation="auto"/)
+    expect(panes).toContain('class="pane-switcher-menu"')
+    expect(panes).toContain("aria-label={t('pane.switch')}")
+    expect(panes).toContain('props.workspace.activate(paneId)')
+    expect(panes).toContain("t('pane.switchItem'")
+    expect(panes).toContain('workspace.columns.flatMap')
+    expect(panes).toContain("candidate.placement.kind === 'floating'")
+  })
+
+  test('the switcher is a quiet square with gated hover and a safe-area sheet', () => {
+    const control = /(^|\n)\.pane-switcher \{([\s\S]*?)\n\}/.exec(css)!
+    expect(control).not.toBeNull()
+    expect(control[2]).toContain('width: 2rem')
+    expect(control[2]).toContain('height: 2rem')
+    expect(control[2]).toContain('border: 0')
+    expect(control[2]).toContain('background: none')
+    expect(control[2]).toContain('color: var(--muted)')
+    expect(css).toContain(
+      '@media (hover: hover) and (pointer: fine) {\n  .pane-switcher:hover {\n    color: var(--ink);\n  }\n}',
+    )
+    expect(css).toMatch(/\.pane-switcher:focus-visible \{[^}]*outline:/)
+    expect(css).toMatch(
+      /\.pane-switcher-menu\[data-presentation='sheet'\] \{[^}]*safe-area-inset-bottom/,
+    )
+    expect(css).not.toMatch(/\.pane-switcher-menu[^{]*\{[^}]*translate/)
+  })
+
+  test('the switcher labels exist in both catalogs through t()', () => {
+    expect(translate('en', 'pane.switch')).toBe('Switch pane')
+    expect(translate('es', 'pane.switch')).toBe('Cambiar de panel')
+    expect(translate('en', 'pane.switchItem', { index: 2, title: 'Notes' })).toBe(
+      'Pane 2: Notes',
+    )
+    expect(translate('es', 'pane.switchItem', { index: 2, title: 'Notas' })).toBe(
+      'Panel 2: Notas',
+    )
+  })
+})
+
 describe('floating geometry', () => {
   test('the view holds no size constant of its own', () => {
     expect(panes).not.toContain('FLOAT_SIZE')
   })
 
-  test('the resize handles only exist for a floating pane outside Focus mode', () => {
+  test('the resize handles only exist for a floating pane outside Focus mode and stacked', () => {
     const floating = panes.indexOf(
-      "when={placement()?.kind === 'floating' && !props.focusMode()}",
+      "when={placement()?.kind === 'floating' && !props.focusMode() && !props.stacked()}",
     )
     const handle = panes.indexOf('class="pane-resize"')
 

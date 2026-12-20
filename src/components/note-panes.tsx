@@ -2,7 +2,15 @@ import type { Editor } from '@tiptap/core'
 import type { JSX } from '@solidjs/web'
 import { bindDrag, bindDragPreview, dragThreshold, type DragPreview } from '@ui-sdk/core'
 import { Button } from '@ui-sdk/solid/button'
-import { Menu, MenuContent, MenuContextTrigger, MenuItem, MenuItems, MenuSeparator } from '@ui-sdk/solid/menu'
+import {
+  createMenuController,
+  Menu,
+  MenuContent,
+  MenuContextTrigger,
+  MenuItem,
+  MenuItems,
+  MenuSeparator,
+} from '@ui-sdk/solid/menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@ui-sdk/solid/tooltip'
 import {
   createEffect,
@@ -415,6 +423,7 @@ export function NotePanes(props: NotePanesProps) {
             onOpenSettings={props.onOpenSettings}
             columns={columns}
             viewport={props.viewport}
+            stacked={props.stacked}
             focusMode={focusMode}
             focusWidth={focusPaneWidth}
             preset={props.preset}
@@ -454,6 +463,7 @@ type PaneProps = {
   onOpenSettings: () => void
   columns: () => Columns
   viewport: () => Bounds
+  stacked: () => boolean
   focusMode: () => boolean
   focusWidth: () => number
   preset: () => Preset
@@ -512,6 +522,11 @@ function Pane(props: PaneProps) {
     ownedWrite: true,
   })
   const [tabNameDraft, setTabNameDraft] = createSignal('', { ownedWrite: true })
+  // The stacked pane switcher opens its own controlled menu so the button stays
+  // an ordinary icon control and the menu can present as a sheet on touch.
+  const switcherMenu = createMenuController()
+  const [switcherOpen, setSwitcherOpen] = createSignal(false, { ownedWrite: true })
+  let switcherButton: HTMLButtonElement | undefined
   // A double press opens the rename field itself, so the field has to take the
   // focus once it mounts; the menu hands it back on close through `finalFocus`.
   let focusTabRename = false
@@ -526,6 +541,7 @@ function Pane(props: PaneProps) {
   const activeNoteId = () => pane()?.activeNoteId ?? null
   const isActive = () => props.workspace.current()?.activePaneId === props.paneId
   const minimized = () => {
+    if (props.stacked()) return false
     const current = placement()
     return current?.kind === 'floating' && current.minimized === true
   }
@@ -562,7 +578,7 @@ function Pane(props: PaneProps) {
   // What a tab's tooltip says: the full name (the label truncates at 12rem) and
   // what a drag of it does in this pane.
   const tabHint = (id: string) =>
-    props.focusMode()
+    props.focusMode() || props.stacked()
       ? title(id)
       : placement()?.kind === 'floating' && barIsTabs()
         ? t('note.tabDragMove', { title: title(id) })
@@ -585,6 +601,26 @@ function Pane(props: PaneProps) {
     const id = activeNoteId()
     return id === null ? null : vaultFileTabPath(id)
   }
+  // The switcher lists panes in visual order: docked columns first, then the
+  // floating panels. The index is the pane's place in that list, not its id.
+  const orderedPanes = () => {
+    const workspace = props.workspace.current()
+    if (!workspace) return []
+    const docked = workspace.columns.flatMap((column) => {
+      const found = workspace.panes.find(
+        (candidate) =>
+          candidate.placement.kind === 'column' &&
+          candidate.placement.columnId === column.id,
+      )
+      return found ? [found] : []
+    })
+    const floating = workspace.panes.filter(
+      (candidate) => candidate.placement.kind === 'floating',
+    )
+    return [...docked, ...floating]
+  }
+  const paneTitle = (candidate: { activeNoteId: string | null }) =>
+    candidate.activeNoteId ? title(candidate.activeNoteId) : t('pane.empty')
 
   // A tab click writes the model asynchronously, so the switch is applied once
   // the new tab is on screen. The map is read untracked on purpose: the editor is
@@ -635,6 +671,10 @@ function Pane(props: PaneProps) {
   // keeps only the active pane, centered at the symmetric width between the two
   // gutters and their splitters.
   const geometry = (): string => {
+    if (props.stacked()) {
+      if (!isActive()) return ''
+      return 'order:0;flex:1 1 0%;min-width:0'
+    }
     if (props.focusMode()) {
       if (!isActive()) return ''
       return `order:2;flex:0 1 ${props.focusWidth()}px;min-width:0`
@@ -675,6 +715,7 @@ function Pane(props: PaneProps) {
    */
   function startDrag(event: PointerEvent, allowButton = false) {
     if (!mayStartDrag(event)) return
+    if (props.stacked()) return
     // Focus mode paints the pane from its focus geometry, not its floating
     // placement, so a drag would move an invisible box and write where the
     // panel reappears after leaving Focus mode.
@@ -775,6 +816,7 @@ function Pane(props: PaneProps) {
   function toggleMinimized() {
     const current = placement()
     if (!current || current.kind !== 'floating') return
+    if (props.stacked()) return
     const bounds = props.viewport()
     if (!minimized()) {
       props.workspace.minimize(props.paneId, collapseFloating(current, bounds))
@@ -790,6 +832,7 @@ function Pane(props: PaneProps) {
    * size is the pane's own last floating size, or the default.
    */
   function floatTab(id: string) {
+    if (props.stacked()) return
     const box = section?.getBoundingClientRect()
     const at = box
       ? { x: Math.round(box.left + 48), y: Math.round(box.top + 48) }
@@ -939,6 +982,7 @@ function Pane(props: PaneProps) {
 
   function startTabDrag(event: PointerEvent, noteId: string) {
     if (!mayStartDrag(event)) return
+    if (props.stacked()) return
     const target = event.target as HTMLElement | null
     if (target?.closest('.pane-tab-close')) return
     if (target?.closest('.pane-tab-rename, [data-slot="menu-content"]')) return
@@ -1039,6 +1083,7 @@ function Pane(props: PaneProps) {
 
   function startResize(event: PointerEvent, edge: ResizeEdge) {
     if (!mayStartDrag(event)) return
+    if (props.stacked()) return
     const handle = event.currentTarget as HTMLButtonElement | null
     if (!handle) return
     const current = placement()
@@ -1099,7 +1144,17 @@ function Pane(props: PaneProps) {
     })
   }
 
+  function toggleSwitcher() {
+    if (!switcherButton) return
+    if (switcherMenu.isOpen()) {
+      switcherMenu.close()
+      return
+    }
+    void switcherMenu.open({ anchor: switcherButton })
+  }
+
   function resizeFromKeyboard(event: KeyboardEvent, edge: ResizeEdge) {
+    if (props.stacked()) return
     const step = {
       ArrowRight: { dx: 16, dy: 0 },
       ArrowLeft: { dx: -16, dy: 0 },
@@ -1161,7 +1216,7 @@ function Pane(props: PaneProps) {
         }
         onPointerDown={startDrag}
         title={
-          placement()?.kind === 'floating' && !props.focusMode()
+          placement()?.kind === 'floating' && !props.focusMode() && !props.stacked()
             ? t('pane.floatDragTitle')
             : undefined
         }
@@ -1351,8 +1406,10 @@ function Pane(props: PaneProps) {
                   <MenuItem value="new-pane" disabled={!canOpenInNewPane()}>
                     {t('note.openInNewPane')}
                   </MenuItem>
-                  <Show when={placement()?.kind !== 'floating'}>
-                    <MenuItem value="float">{t('note.tabMenuFloat')}</MenuItem>
+                  <Show when={!props.stacked()}>
+                    <Show when={placement()?.kind !== 'floating'}>
+                      <MenuItem value="float">{t('note.tabMenuFloat')}</MenuItem>
+                    </Show>
                   </Show>
                   <MenuSeparator />
                   <MenuItem value="close">{t('action.close')}</MenuItem>
@@ -1391,7 +1448,56 @@ function Pane(props: PaneProps) {
           </Show>
         </nav>
 
-        <Show when={placement()?.kind === 'floating' && !props.focusMode()}>
+        <Show when={props.stacked() && isActive() && (props.workspace.current()?.panes.length ?? 0) > 1}>
+          <Tooltip>
+            <TooltipTrigger
+              ref={(element) => {
+                switcherButton = element
+              }}
+              render={(part) => (
+                <button
+                  {...part}
+                  type="button"
+                  class="pane-switcher"
+                  data-testid="pane-switcher"
+                  aria-label={t('pane.switch')}
+                  aria-haspopup="menu"
+                  aria-expanded={switcherOpen() ? 'true' : 'false'}
+                  onClick={() => toggleSwitcher()}
+                >
+                  <Icon name="workspaces" />
+                </button>
+              )}
+            />
+            <TooltipContent>{t('pane.switch')}</TooltipContent>
+          </Tooltip>
+          <Menu
+            controller={switcherMenu}
+            presentation="auto"
+            onOpenChange={(next) => setSwitcherOpen(next)}
+            onAction={(paneId) => props.workspace.activate(paneId)}
+          >
+            <MenuContent
+              align="start"
+              class="pane-switcher-menu"
+              aria-label={t('pane.switch')}
+              finalFocus={() => switcherButton}
+            >
+              <For each={orderedPanes()}>
+                {(entry, index) => (
+                  <MenuItem value={entry.id}>
+                    {t('pane.switchItem', {
+                      index: index() + 1,
+                      title: paneTitle(entry),
+                    })}
+                  </MenuItem>
+                )}
+              </For>
+            </MenuContent>
+          </Menu>
+        </Show>
+
+        <Show when={placement()?.kind === 'floating' && !props.focusMode() && !props.stacked()}>
           <Tooltip>
             <TooltipTrigger
               render={(part) => (
@@ -1414,7 +1520,7 @@ function Pane(props: PaneProps) {
         </header>
       </Show>
 
-      <Show when={placement()?.kind === 'floating' && !props.focusMode()}>
+      <Show when={placement()?.kind === 'floating' && !props.focusMode() && !props.stacked()}>
         <For each={resizeEdges()}>
           {(edge) => (
             <Tooltip>

@@ -3,6 +3,7 @@ import { Editor } from '@tiptap/core'
 import { TextSelection } from '@tiptap/pm/state'
 import { createEffect, onCleanup, onSettled, runWithOwner, untrack } from 'solid-js'
 import { withNodeViews } from '~/lib/editor-extensions'
+import { HexAnnotationPaste } from '~/lib/hex-annotation-paste'
 import type { Note } from '~/lib/notes-db'
 import { CodeBlockWithView } from './code-block-view'
 import { ImageWithNodeView } from './image-node-view'
@@ -38,11 +39,14 @@ export function NoteEditor(props: NoteEditorProps) {
   const editor = note
     ? new Editor({
         element: host,
-        extensions: withNodeViews({
-          codeBlock: CodeBlockWithView,
-          image: ImageWithNodeView,
-          vaultFile: VaultFileWithNodeView,
-        }),
+        extensions: [
+          ...withNodeViews({
+            codeBlock: CodeBlockWithView,
+            image: ImageWithNodeView,
+            vaultFile: VaultFileWithNodeView,
+          }),
+          HexAnnotationPaste,
+        ],
         content: note.body,
         onUpdate: schedule,
       })

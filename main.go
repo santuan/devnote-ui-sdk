@@ -591,6 +591,82 @@ func (a *App) PickImportFile() *ImportFile {
 	return readPickedFile(path)
 }
 
+// hexContactSheetName is the image hex writes for a capture bundle. The
+// annotation summary points the reader at contact-sheet.webp next to
+// annotation.json and frames/.
+const hexContactSheetName = "contact-sheet.webp"
+
+// hexAnnotationsRoot is the folder hex writes capture bundles under. Wails
+// runs on Windows where os.UserCacheDir resolves to LocalAppData; tests can
+// point the cache directory elsewhere.
+func hexAnnotationsRoot() (string, error) {
+	cache, err := os.UserCacheDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(cache, "hex", "annotations"), nil
+}
+
+// hexContactSheetPath validates that bundle is one direct <id>.hexannotation
+// folder under the hex annotations root and resolves its contact sheet. It
+// refuses traversal, other folders and symlink escapes, so a pasted summary
+// can read only the contact sheet of a real hex capture.
+func hexContactSheetPath(bundle string) (string, error) {
+	trimmed := strings.TrimSpace(bundle)
+	if trimmed == "" || !filepath.IsAbs(trimmed) {
+		return "", errors.New("invalid hex annotation path")
+	}
+	root, err := hexAnnotationsRoot()
+	if err != nil {
+		return "", err
+	}
+	resolvedRoot, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return "", errors.New("hex annotations folder was not found")
+	}
+	cleaned := filepath.Clean(trimmed)
+	resolvedBundle, err := filepath.EvalSymlinks(cleaned)
+	if err != nil {
+		return "", errors.New("hex annotation bundle was not found")
+	}
+	rel, err := filepath.Rel(resolvedRoot, resolvedBundle)
+	if err != nil || rel == "." || rel == ".." || strings.ContainsAny(rel, string(filepath.Separator)) {
+		return "", errors.New("hex annotation path is outside the annotations folder")
+	}
+	if !strings.HasSuffix(strings.ToLower(rel), ".hexannotation") {
+		return "", errors.New("path is not a hex annotation bundle")
+	}
+	info, err := os.Stat(resolvedBundle)
+	if err != nil || !info.IsDir() {
+		return "", errors.New("hex annotation bundle is not a folder")
+	}
+	contact := filepath.Join(resolvedBundle, hexContactSheetName)
+	resolvedContact, err := filepath.EvalSymlinks(contact)
+	if err != nil {
+		return "", errors.New("contact sheet was not found")
+	}
+	relContact, err := filepath.Rel(resolvedBundle, resolvedContact)
+	if err != nil || relContact != hexContactSheetName {
+		return "", errors.New("contact sheet is not inside the hex annotation bundle")
+	}
+	contactInfo, err := os.Stat(resolvedContact)
+	if err != nil || contactInfo.IsDir() {
+		return "", errors.New("contact sheet was not found")
+	}
+	return resolvedContact, nil
+}
+
+// ReadHexAnnotationImage returns the contact-sheet.webp of one hex capture
+// bundle so a desktop vault paste can copy it into assets/. Browser builds
+// have no binding and paste the summary as plain text.
+func (a *App) ReadHexAnnotationImage(bundle string) *ImportFile {
+	path, err := hexContactSheetPath(bundle)
+	if err != nil {
+		return &ImportFile{Name: hexContactSheetName, Error: err.Error()}
+	}
+	return readPickedFile(path)
+}
+
 // PickImageFile opens the native image dialog so the editor can copy an image
 // from anywhere on disk into the active vault. WebView2 never opens the HTML
 // file input, so the dialog and the read happen in Go like PickImportFile.

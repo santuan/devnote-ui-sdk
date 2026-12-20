@@ -9,10 +9,15 @@ import {
   createConfirm,
 } from '@ui-sdk/solid/alert-dialog'
 import {
+  Drawer,
+  DrawerBackdrop,
+  DrawerContent,
+  DrawerTitle,
+} from '@ui-sdk/solid/drawer'
+import {
   createMenuController,
   Menu,
   MenuContent,
-  MenuContextTrigger,
   MenuItem,
   MenuSeparator,
   MenuSub,
@@ -37,6 +42,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from '@ui-sdk/solid/tooltip'
 import { createEffect, createMemo, createSignal, For, lazy, Loading, onCleanup, Show } from 'solid-js'
 import { AppHotkeys, type CommandActions } from '~/components/app-hotkeys'
+import { ContextMenuArea } from '~/components/context-menu-area'
 import { Icon } from '~/components/icon'
 import { LeaderChip, usePendingLeader } from '~/components/leader-hint'
 import { NotePanes, preloadNoteEditor } from '~/components/note-panes'
@@ -105,6 +111,10 @@ import type { Durability } from '~/lib/storage'
 import { useLiveRows } from '~/lib/use-live-rows'
 import { useWorkspace } from '~/lib/use-workspace'
 import { useViewport } from '~/lib/use-viewport'
+import {
+  hexAnnotationErrorReasonOf,
+  HEX_ANNOTATION_ERROR_EVENT,
+} from '~/lib/hex-annotation'
 import { hasFileDrag, importDroppedImages } from '~/lib/vault/file-drop'
 import { openVaultFilePathOf, OPEN_VAULT_FILE_EVENT } from '~/lib/vault/open-file'
 import { baseVaultName, mediaKindOf, vaultFileTabId } from '~/lib/vault/paths'
@@ -272,6 +282,12 @@ export function Notes(props: NotesProps) {
   const [collapsed, setCollapsed] = createSignal(hint.collapsed, {
     ownedWrite: true,
   })
+  // The stacked notes panel is an offcanvas drawer whose open state is
+  // transient: it starts closed, closes when the viewport leaves stacked, and
+  // never writes the desktop `collapsed` preference.
+  const [mobileSidebarOpen, setMobileSidebarOpen] = createSignal(false, {
+    ownedWrite: true,
+  })
   const [view, setView] = createSignal<NotesTab>(hint.view, { ownedWrite: true })
   const [tabOrder, setTabOrder] = createSignal<PanelItem[]>(hint.tabs, {
     ownedWrite: true,
@@ -380,12 +396,18 @@ export function Notes(props: NotesProps) {
     const path = openVaultFilePathOf(event)
     if (path) workspace.open(vaultFileTabId(path))
   }
+  function hexAnnotationError(event: Event): void {
+    const reason = hexAnnotationErrorReasonOf(event)
+    if (reason) void toaster(t('hex.annotationError', { reason }))
+  }
   if (typeof window !== 'undefined') {
     window.addEventListener(OPEN_VAULT_FILE_EVENT, openVaultFileFromEditor)
+    window.addEventListener(HEX_ANNOTATION_ERROR_EVENT, hexAnnotationError)
   }
   onCleanup(() => {
     if (typeof window !== 'undefined') {
       window.removeEventListener(OPEN_VAULT_FILE_EVENT, openVaultFileFromEditor)
+      window.removeEventListener(HEX_ANNOTATION_ERROR_EVENT, hexAnnotationError)
     }
   })
 
@@ -400,14 +422,10 @@ export function Notes(props: NotesProps) {
     )
   // Collapsed, the notes panel is gone and the canvas takes the whole width; the
   // grid overrides the three-column areas so no empty track is left behind.
-  // Stacked, the narrow CSS rule owns the one column. Otherwise the layout decides
-  // the template.
+  // Stacked, the panel is an offcanvas drawer, so the shell is the same
+  // full-height canvas. Otherwise the layout decides the template.
   const shellTemplate = () =>
-    collapsed()
-      ? COLLAPSED_SHELL_STYLE
-      : stacked()
-        ? undefined
-        : shellColumns(sidebarWidth())
+    stacked() || collapsed() ? COLLAPSED_SHELL_STYLE : shellColumns(sidebarWidth())
 
   function toggleNotes(next: boolean) {
     setCollapsed(next)
@@ -422,6 +440,28 @@ export function Notes(props: NotesProps) {
       ...(layout() === 'focus' ? { focusSidebarOpen: open } : {}),
     })
   }
+
+  const sidebarVisible = () => (stacked() ? mobileSidebarOpen() : !collapsed())
+
+  function setSidebarVisible(next: boolean) {
+    if (stacked()) {
+      setMobileSidebarOpen(next)
+      return
+    }
+    toggleNotes(!next)
+  }
+
+  function closeMobileSidebar() {
+    setMobileSidebarOpen(false)
+  }
+
+  // A viewport change across the stacked breakpoint drops the transient drawer.
+  createEffect(
+    () => stacked(),
+    () => {
+      setMobileSidebarOpen(false)
+    },
+  )
 
   let hoverCloseTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -449,7 +489,7 @@ export function Notes(props: NotesProps) {
    * so the logo keeps its normal click and the browser's native menu.
    */
   function openLogoMenu(event: MouseEvent) {
-    if (!collapsed()) return
+    if (sidebarVisible()) return
     event.preventDefault()
     event.stopPropagation()
     cancelHoverClose()
@@ -457,7 +497,7 @@ export function Notes(props: NotesProps) {
   }
 
   function hoverLogoMenu(event: PointerEvent) {
-    if (!collapsed() || event.pointerType === 'touch') return
+    if (sidebarVisible() || event.pointerType === 'touch') return
     cancelHoverClose()
     if (logoMenu.isOpen()) return
     void logoMenu.open({
@@ -472,15 +512,15 @@ export function Notes(props: NotesProps) {
   }
 
   function keepLogoMenuOpen() {
-    if (collapsed()) cancelHoverClose()
+    if (!sidebarVisible()) cancelHoverClose()
   }
 
   // Opening the sidebar from the logo or a command removes its collapsed
   // action column instead of leaving it floating over the open panel.
   createEffect(
-    () => collapsed(),
-    (isCollapsed) => {
-      if (isCollapsed || !logoMenu.isOpen()) return
+    () => sidebarVisible(),
+    (visible) => {
+      if (!visible || !logoMenu.isOpen()) return
       cancelHoverClose()
       logoMenu.close()
     },
@@ -500,11 +540,11 @@ export function Notes(props: NotesProps) {
   const panelToggle = (extraClass?: string) => (
     <PanelToggle
       class={extraClass}
-      pressed={!collapsed()}
-      onPressedChange={(pressed) => toggleNotes(!pressed)}
-      onContextMenu={collapsed() ? openLogoMenu : undefined}
-      onHoverOpen={collapsed() ? hoverLogoMenu : undefined}
-      onHoverLeave={collapsed() ? leaveLogoMenu : undefined}
+      pressed={sidebarVisible()}
+      onPressedChange={(pressed) => setSidebarVisible(pressed)}
+      onContextMenu={sidebarVisible() ? undefined : openLogoMenu}
+      onHoverOpen={sidebarVisible() ? undefined : hoverLogoMenu}
+      onHoverLeave={sidebarVisible() ? undefined : leaveLogoMenu}
     />
   )
 
@@ -622,6 +662,7 @@ export function Notes(props: NotesProps) {
       body: emptyDocument(),
     })
     workspace.openIn(paneId, id)
+    closeMobileSidebar()
   }
 
   /** Banner for a vault that needs permission or failed to open. */
@@ -660,9 +701,13 @@ export function Notes(props: NotesProps) {
   }
 
   function chooseNoteAction(note: Note, action: string) {
-    if (action === 'open') workspace.open(note.id)
-    else if (action === 'open-in-pane') workspace.openInNewPane(note.id)
-    else if (action === 'rename') startRename(note)
+    if (action === 'open') {
+      workspace.open(note.id)
+      closeMobileSidebar()
+    } else if (action === 'open-in-pane') {
+      workspace.openInNewPane(note.id)
+      closeMobileSidebar()
+    } else if (action === 'rename') startRename(note)
     else if (action === 'pin') setPinned(props.ready, note.id, !note.pinned)
     else if (action === 'reveal') revealVaultItem(note.vaultPath)
     else if (action.startsWith('move:')) {
@@ -751,6 +796,7 @@ export function Notes(props: NotesProps) {
     if (!pane) return
     const ids = notesInFolder(folders(), notes(), folder.id).map((note) => note.id)
     workspace.openNotes(pane.id, ids)
+    closeMobileSidebar()
   }
 
   function chooseFolderAction(folder: Folder, action: string) {
@@ -1016,11 +1062,13 @@ export function Notes(props: NotesProps) {
   const activeNote = () => activePane()?.activeNoteId ?? null
 
   function showSettings() {
+    setMobileSidebarOpen(false)
     setSettingsMounted(true)
     setSettingsOpen(true)
   }
 
   function showFind() {
+    setMobileSidebarOpen(false)
     setPaletteOpen(false)
     setFindMounted(true)
     setFindOpen(true)
@@ -1084,7 +1132,7 @@ export function Notes(props: NotesProps) {
       run: () => workspace.closeAll(),
       enabled: () => workspace.hasOpenNotes(),
     },
-    'notes.toggle': { run: () => toggleNotes(!collapsed()), enabled: () => true },
+    'notes.toggle': { run: () => setSidebarVisible(!sidebarVisible()), enabled: () => true },
     'focus.toggle': {
       run: () => chooseLayout(layout() === 'focus' ? 'left' : 'focus'),
       enabled: () => true,
@@ -1171,12 +1219,702 @@ export function Notes(props: NotesProps) {
     else fileInput?.click()
   }
 
+  const sidebarPanel = () => (
+    <aside
+      class="sidebar"
+      aria-label={t('app.notesSidebar')}
+      data-file-drop={fileDropActive() ? '' : undefined}
+      onDragEnter={sidebarDragEnter}
+      onDragOver={sidebarDragOver}
+      onDragLeave={sidebarDragLeave}
+      onDrop={(event) => void sidebarDrop(event)}
+    >
+    <PanelTabs
+      order={tabOrder()}
+      view={view()}
+      onSelect={selectTab}
+      onReorder={moveTab}
+      onSearch={showFind}
+      leading={
+        layout() === 'focus' ? (
+          <span class="panel-logo-spacer" aria-hidden="true" />
+        ) : (
+          panelToggle()
+        )
+      }
+      actions={
+        <>
+          <SavedWorkspacesControl
+            workspace={workspace}
+            onManage={() => openSettings('workspace')}
+            onSwitched={closeMobileSidebar}
+          />
+          <PanelIconButton
+            label={t('app.settings')}
+            testid="settings"
+            onPrefetch={() => void SettingsDialog.preload()}
+            onClick={() => showSettings()}
+          >
+            <Icon name="cog" />
+          </PanelIconButton>
+          <PanelIconButton
+            label={t('panel.close')}
+            testid="notes-close"
+            onClick={() => setSidebarVisible(false)}
+          >
+            <Icon name="x" />
+          </PanelIconButton>
+        </>
+      }
+      status={
+        // The panel's status line: the store's state and the note count,
+        // in the slot the startup shell paints its "opening" hint in. It is
+        // secondary text, not a card — no frame, no fill, no shape, no rule
+        // — and the only colour it spends is the warning on the word when
+        // the store refuses.
+        <p class="hint panel-status" data-state={collectionStatus()} data-testid="status">
+          <span class="panel-status-word">{statusWord(collectionStatus())}</span>
+          <span aria-hidden="true">·</span>
+          <span class="panel-status-count">
+            <span data-testid="note-count">{noteCount()}</span>{' '}
+            {t('panel.noteUnit', { count: noteCount() })}
+          </span>
+          <span class="visually-hidden">{statusMeaning()}</span>
+        </p>
+      }
+    />
+
+    <Show when={deleteFailure()}>
+      {(title) => (
+        <p class="hint" data-tone="alert" data-testid="delete-failure" role="status">
+          {t('panel.deleteFailure', { title: title() })}
+        </p>
+      )}
+    </Show>
+
+    <StoreAlert />
+
+    <Show when={vaultAlert()}>
+      {(message) => (
+        <p class="hint" data-tone="alert" data-testid="vault-banner" role="status">
+          <span>{message()}</span>
+          <Show when={vaultState().status === 'needs-permission'}>
+            {' '}
+            <button
+              type="button"
+              class="vault-reconnect"
+              data-testid="vault-reconnect"
+              onClick={() => void reconnectVault()}
+            >
+              {t('vault.reconnect')}
+            </button>
+          </Show>
+        </p>
+      )}
+    </Show>
+
+    <Show when={vaultWriteError()}>
+      {(reason) => (
+        <p class="hint" data-tone="alert" data-testid="vault-error" role="alert">
+          {t('vault.writeError', { reason: reason() })}
+        </p>
+      )}
+    </Show>
+
+    <Show when={view() === 'pinned' && visibleNotes().length === 0}>
+      <p class="hint" data-testid="no-pinned">
+        {t('panel.noPinned')}
+      </p>
+    </Show>
+
+    <ScrollArea
+      class="notes-scroll"
+      type="auto"
+      onContextMenu={openListMenu}
+      ref={(element) => {
+        rowsElement = element
+      }}
+    >
+      <ScrollAreaViewport role="region" aria-label={t('panel.noteListAria')}>
+        <ScrollAreaContent>
+          <ul class="notes">
+      {/* One row per kind:id. A write republishes the tree as new row
+          objects, not new ids, so `For` keeps the element (and the menu or
+          field open inside it) and the row re-reads its live note. */}
+      <For each={rowKeys()}>
+        {(key) => {
+          const row = () => rowByKey().get(key)
+          const depth = () => row()?.depth ?? 0
+          const folder = () => {
+            const current = row()
+            return current?.kind === 'folder' ? folderById(current.id) : undefined
+          }
+          const noteId = () => {
+            const current = row()
+            return current?.kind === 'note' ? current.id : null
+          }
+          const filePath = () => {
+            const current = row()
+            return current?.kind === 'file' ? current.id : null
+          }
+          const isExpanded = () => {
+            const current = folder()
+            return current ? expandedFolders().has(current.id) : false
+          }
+          // One controller per row key, shared by that row's menu so the
+          // pointer/keyboard opener can open it as a sheet on small touch screens.
+          const rowMenu = createMenuController()
+
+          return (
+            <>
+              <Show when={folder()}>
+                {(current) => {
+                  // Per row, so a closed menu knows where focus belongs: into
+                  // the rename field the action just opened, or back to the row.
+                  let rowElement: HTMLElement | undefined
+                  let field: HTMLInputElement | undefined
+                  const moveTargets = () => folderMoveTargets(folders(), current().id)
+
+                  return (
+                    <li
+                      class="folder"
+                      data-testid="folder"
+                      data-depth={depth()}
+                      data-row={key}
+                      data-dragging={isDragged('folder', current().id) ? '' : undefined}
+                      data-drop={markedFolder(current().id) ? '' : undefined}
+                      data-insert={insertSide('folder', current().id)}
+                      style={depthStyle(depth()) + (dragOffset('folder', current().id) ?? '')}
+                      onPointerDown={(event) =>
+                        startRowDrag(event, folderSource(current()))
+                      }
+                    >
+                      <Menu
+                        controller={rowMenu}
+                        presentation="auto"
+                        onAction={(action) => chooseFolderAction(current(), action)}
+                      >
+                        {/* The whole row is the folder's context area, the way a
+                            note row is: a right-click anywhere opens its actions. */}
+                        <ContextMenuArea
+                          controller={rowMenu}
+                          ref={(element) => (rowElement = element)}
+                          class="folder-row"
+                          data-testid="folder-context"
+                          onClick={(event) => {
+                            if (renamingFolder() === current().id) return
+                            const target = event.target as HTMLElement | null
+                            // The name and the disclosure own their press;
+                            // anywhere else on the row toggles the folder.
+                            if (
+                              target?.closest('.folder-title, .folder-toggle, .folder-rename')
+                            )
+                              return
+                            toggleFolder(current().id)
+                          }}
+                        >
+                          <button
+                            type="button"
+                            class="folder-toggle"
+                            data-testid="folder-toggle"
+                            aria-expanded={isExpanded() ? 'true' : 'false'}
+                            aria-label={
+                              isExpanded()
+                                ? t('folder.collapse', { name: current().name })
+                                : t('folder.expand', { name: current().name })
+                            }
+                            onClick={() => toggleFolder(current().id)}
+                          >
+                            <Icon name={isExpanded() ? 'chevron-down' : 'chevron-right'} />
+                          </button>
+                          <Show
+                            when={renamingFolder() === current().id}
+                            fallback={
+                              <button
+                                type="button"
+                                class="folder-title"
+                                data-testid="folder-title"
+                                onClick={(event) => {
+                                  if (event.button !== 0) return
+                                  toggleFolder(current().id)
+                                }}
+                              >
+                                {current().name}
+                              </button>
+                            }
+                          >
+                            <input
+                              ref={(element) => {
+                                field = element
+                                // The press that created this row is still focusing the
+                                // control that made it when the field mounts, so the
+                                // focus is taken once that press settles.
+                                queueMicrotask(() => {
+                                  element.focus()
+                                  element.select()
+                                })
+                              }}
+                              class="folder-rename"
+                              data-testid="folder-rename"
+                              aria-label={t('folder.renameLabel', { name: current().name })}
+                              value={folderDraft()}
+                              onInput={(event) => setFolderDraft(event.currentTarget.value)}
+                              onBlur={() => finishFolderRename(current())}
+                              onKeyDown={(event) => {
+                                if (event.key === 'Enter') {
+                                  event.preventDefault()
+                                  event.currentTarget.blur()
+                                } else if (event.key === 'Escape') {
+                                  // Escape drops the draft: the row is cleared
+                                  // first, so the blur finds no rename in flight
+                                  // and nothing is written.
+                                  event.preventDefault()
+                                  cancelFolderRename(current())
+                                  event.currentTarget.blur()
+                                }
+                              }}
+                            />
+                          </Show>
+                        </ContextMenuArea>
+                        <MenuContent
+                          class="sidebar-menu"
+                          aria-label={t('folder.menuAria', { name: current().name })}
+                          finalFocus={() =>
+                            renamingFolder() === current().id ? field : rowElement
+                          }
+                        >
+                          <MenuItem value="new-subfolder">{t('folder.newSubfolder')}</MenuItem>
+                          <MenuItem value="rename">{t('action.rename')}</MenuItem>
+                          <MenuItem
+                            value="open-all"
+                            disabled={folderNoteCount(current().id) === 0}
+                          >
+                            {t('folder.openAll')}
+                          </MenuItem>
+                          {/* Filing without a drag, and the keyboard path to
+                              it: only the folders that can adopt this one. */}
+                          <Show when={moveTargets().length > 0}>
+                            <MenuSub>
+                              <MenuSubTrigger>
+                                {t('note.moveTo')}
+                                <Icon name="chevron-down" class="menu-sub-mark" />
+                              </MenuSubTrigger>
+                              <MenuSubContent class="sidebar-menu">
+                                <For each={moveTargets()}>
+                                  {(target) => (
+                                    <MenuItem value={target.value}>{target.label}</MenuItem>
+                                  )}
+                                </For>
+                              </MenuSubContent>
+                            </MenuSub>
+                          </Show>
+                          <Show when={canRevealVaultItem() && current().vaultPath}>
+                            <MenuItem value="reveal">
+                              {t('action.showInExplorer')}
+                            </MenuItem>
+                          </Show>
+                          <MenuSeparator />
+                          <MenuItem value="delete" destructive>
+                            {t('action.delete')}
+                          </MenuItem>
+                        </MenuContent>
+                      </Menu>
+                    </li>
+                  )
+                }}
+              </Show>
+              <Show when={noteId()}>
+                {(id) => (
+                  // The note re-reads the live row, so the text and the pin
+                  // follow a write while the element (and its menu) stay.
+                  <Show when={noteById(id())}>
+                    {(note) => {
+                      // Per row, so a closed menu knows where focus belongs: into
+                      // the rename field the action just opened, or back to the row.
+                      // The row is what the age opens beside, so it is a signal: the
+                      // tooltip reads its anchor again every time it places itself.
+                      const [row, setRow] = createSignal<HTMLElement>()
+                      let field: HTMLInputElement | undefined
+                      const moveTargets = () => noteMoveTargets(folders(), note())
+
+                      return (
+                        <li
+                          class="note"
+                          data-pinned={note().pinned || undefined}
+                          data-state={rowState(note().id)}
+                          data-depth={depth()}
+                          data-row={key}
+                          data-dragging={isDragged('note', note().id) ? '' : undefined}
+                          data-insert={insertSide('note', note().id)}
+                          style={depthStyle(depth()) + (dragOffset('note', note().id) ?? '')}
+                          onPointerDown={(event) => startRowDrag(event, noteSource(note()))}
+                          onPointerEnter={() => preloadNoteEditor()}
+                          onFocusIn={() => preloadNoteEditor()}
+                        >
+                          <Menu
+                            controller={rowMenu}
+                            presentation="auto"
+                            onAction={(action) => chooseNoteAction(note(), action)}
+                          >
+                            {/* The whole row is the context area: a right-click anywhere
+                                on it opens the note's own actions. */}
+                            <ContextMenuArea
+                              controller={rowMenu}
+                              ref={(element) => setRow(element)}
+                              class="note-row"
+                              data-testid="note-context"
+                              onClick={(event) => {
+                                if (renaming() === note().id) return
+                                const target = event.target as HTMLElement | null
+                                // The row opens the note anywhere the controls are not:
+                                // the pin and the trash own their press, the title owns
+                                // its own click, and the rename field owns the typing.
+                                if (target?.closest('.note-actions, .note-title, .note-rename'))
+                                  return
+                                workspace.open(note().id)
+                                closeMobileSidebar()
+                              }}
+                            >
+                              {/* The name and its age share the row's free width: the
+                                  title truncates instead of crowding the controls, and
+                                  the age sits under the name. The row's `data-state`
+                                  paints the text, never a shape. */}
+                              <span class="note-copy">
+                                <Show
+                                  when={renaming() === note().id}
+                                  fallback={
+                                    <Tooltip>
+                                      <TooltipTrigger
+                                        render={(part) => (
+                                          <button
+                                            {...part}
+                                            type="button"
+                                            class="note-title"
+                                            data-testid="note-title"
+                                            onClick={(event) => {
+                                              if (event.button !== 0) return
+                                              workspace.open(note().id)
+                                              closeMobileSidebar()
+                                            }}
+                                          >
+                                            {note().title}
+                                          </button>
+                                        )}
+                                      />
+                                      {/* The age opens at the row's trailing edge, past the
+                                          delete control, so reading a name never covers it. */}
+                                      <TooltipContent anchor={row()} side="right">
+                                        <time datetime={isoTimestamp(note().updatedAt)}>
+                                          {editedTime(note().updatedAt)}
+                                        </time>
+                                      </TooltipContent>
+                                    </Tooltip>
+                                  }
+                                >
+                                  <input
+                                    ref={(element) => {
+                                      field = element
+                                      element.focus()
+                                      element.select()
+                                    }}
+                                    class="note-rename"
+                                    data-testid="note-rename"
+                                    aria-label={t('note.renameLabel', { title: note().title })}
+                                    value={nameDraft()}
+                                    onInput={(event) =>
+                                      setNameDraft(event.currentTarget.value)
+                                    }
+                                    onBlur={() => finishRename(note())}
+                                    onKeyDown={(event) => {
+                                      if (event.key === 'Enter') {
+                                        event.preventDefault()
+                                        event.currentTarget.blur()
+                                      } else if (event.key === 'Escape') {
+                                        event.preventDefault()
+                                        event.currentTarget.blur()
+                                      }
+                                    }}
+                                  />
+                                </Show>
+                                {/* The row's state for a reader who cannot see the
+                                    weight and colour: one clipped pixel, out of flow. */}
+                                <Show when={rowStateLabel(note().id)}>
+                                  <span class="visually-hidden">
+                                    {rowStateLabel(note().id)}
+                                  </span>
+                                </Show>
+                              </span>
+                              <div class="note-actions">
+                                <Tooltip>
+                                  <TooltipTrigger
+                                    render={(part) => (
+                                      <button
+                                        {...part}
+                                        type="button"
+                                        class="note-action"
+                                        aria-label={t('note.pinLabel', { title: note().title })}
+                                        aria-pressed={note().pinned ? 'true' : 'false'}
+                                        onClick={() =>
+                                          setPinned(props.ready, note().id, !note().pinned)
+                                        }
+                                      >
+                                        <Icon name="pushpin" class="note-pin" />
+                                      </button>
+                                    )}
+                                  />
+                                  <TooltipContent>
+                                    {note().pinned ? t('note.unpinHint') : t('note.pinHint')}
+                                  </TooltipContent>
+                                </Tooltip>
+                                <Tooltip>
+                                  <TooltipTrigger
+                                    render={(part) => (
+                                      <button
+                                        {...part}
+                                        type="button"
+                                        class="note-action"
+                                        aria-label={t('note.deleteLabel', {
+                                          title: note().title,
+                                        })}
+                                        onClick={() => void requestDelete(note())}
+                                      >
+                                        <Icon name="trash" />
+                                      </button>
+                                    )}
+                                  />
+                                  <TooltipContent>{t('note.deleteHint')}</TooltipContent>
+                                </Tooltip>
+                              </div>
+                            </ContextMenuArea>
+                            <MenuContent
+                              class="sidebar-menu"
+                              aria-label={t('note.menuAria', { title: note().title })}
+                              finalFocus={() =>
+                                renaming() === note().id ? field : row()
+                              }
+                            >
+                              <MenuItem value="open">{t('action.open')}</MenuItem>
+                              <MenuItem value="open-in-pane" disabled={!canAddPane()}>
+                                {t('note.openInNewPane')}
+                              </MenuItem>
+                              <MenuItem value="rename">{t('action.rename')}</MenuItem>
+                              <MenuItem value="pin">
+                                {note().pinned ? t('note.unpinAction') : t('note.pinAction')}
+                              </MenuItem>
+                              {/* Filing without a drag, and the keyboard path to
+                                  it: every folder by path, with Root from inside. */}
+                              <Show when={moveTargets().length > 0}>
+                                <MenuSub>
+                                  <MenuSubTrigger>
+                                    {t('note.moveTo')}
+                                    <Icon name="chevron-down" class="menu-sub-mark" />
+                                  </MenuSubTrigger>
+                                  <MenuSubContent class="sidebar-menu">
+                                    <For each={moveTargets()}>
+                                      {(target) => (
+                                        <MenuItem value={target.value}>
+                                          {target.label}
+                                        </MenuItem>
+                                      )}
+                                    </For>
+                                  </MenuSubContent>
+                                </MenuSub>
+                              </Show>
+                              <Show when={canRevealVaultItem() && note().vaultPath}>
+                                <MenuItem value="reveal">
+                                  {t('action.showInExplorer')}
+                                </MenuItem>
+                              </Show>
+                              <MenuSeparator />
+                              <MenuItem value="delete" destructive>
+                                {t('action.delete')}
+                              </MenuItem>
+                            </MenuContent>
+                          </Menu>
+                        </li>
+                      )
+                    }}
+                  </Show>
+                )}
+              </Show>
+              <Show when={filePath()}>
+                {(path) => (
+                  <li
+                    class="vault-file"
+                    data-testid="vault-file"
+                    data-kind={mediaKindOf(path()) ?? undefined}
+                    data-depth={depth()}
+                    data-row={key}
+                    data-state={rowState(vaultFileTabId(path()))}
+                    style={depthStyle(depth())}
+                  >
+                    <Menu
+                      controller={rowMenu}
+                      presentation="auto"
+                      onAction={(action) => {
+                        if (action === 'reveal') revealVaultItem(path())
+                      }}
+                    >
+                      <ContextMenuArea
+                        controller={rowMenu}
+                        class="vault-file-row"
+                        data-testid="vault-file-context"
+                        disabled={!canRevealVaultItem()}
+                      >
+                        <button
+                          type="button"
+                          class="vault-file-open"
+                          aria-label={vaultFileLabel(path())}
+                          onClick={() => {
+                            workspace.open(vaultFileTabId(path()))
+                            closeMobileSidebar()
+                          }}
+                        >
+                          <span class="vault-file-name">{baseVaultName(path())}</span>
+                          <span class="vault-file-badge" aria-hidden="true">
+                            {fileExtension(path())}
+                          </span>
+                        </button>
+                      </ContextMenuArea>
+                      <MenuContent
+                        class="sidebar-menu"
+                        aria-label={t('vault.menuAria', { name: baseVaultName(path()) })}
+                      >
+                        <MenuItem value="reveal">{t('action.showInExplorer')}</MenuItem>
+                      </MenuContent>
+                    </Menu>
+                  </li>
+                )}
+              </Show>
+            </>
+          )
+        }}
+      </For>
+          </ul>
+        </ScrollAreaContent>
+      </ScrollAreaViewport>
+      <ScrollAreaScrollbar orientation="vertical">
+        <ScrollAreaThumb />
+      </ScrollAreaScrollbar>
+    </ScrollArea>
+
+    {/* Created from the list's blank space, at the pointer. */}
+    <Menu
+      controller={listMenu}
+      presentation="auto"
+      onAction={(action) => {
+        if (action === 'new-note') actions['note.new'].run()
+        else if (action === 'new-folder') createFolderAt(null)
+      }}
+    >
+      <MenuContent class="sidebar-menu" aria-label={t('panel.listMenuAria')}>
+        <MenuItem value="new-note" disabled={!actions['note.new'].enabled()}>
+          {t('app.newNote')}
+        </MenuItem>
+        <MenuItem value="new-folder">{t('panel.newFolder')}</MenuItem>
+      </MenuContent>
+    </Menu>
+
+    {/* One dialog for the whole list, not one per row: a note is asked
+        about by name, and the answer belongs to the row that asked. */}
+    <AlertDialog controller={removeConfirmed.controller}>
+      <AlertDialogBackdrop />
+      <AlertDialogContent<{ id: string; title: string }>>
+        {(state) => (
+          <>
+            <div class="confirm-copy">
+              <AlertDialogTitle>
+                {t('note.deleteTitle', { title: state.payload?.title ?? '' })}
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                {t('note.deleteDescription')}
+              </AlertDialogDescription>
+            </div>
+            <div class="dialog-actions">
+              <AlertDialogClose>{t('action.cancel')}</AlertDialogClose>
+              <AlertDialogClose
+                data-variant="solid"
+                value="confirm"
+                action={() => {
+                  const note = state.payload
+                  if (!note) return
+                  // The copy is taken before the delete lands: it is what the
+                  // toast's Undo puts back, and it is a plain clone so the
+                  // deleted row never stays referenced by a live proxy.
+                  const stored = props.ready.notes.get(note.id)
+                  const openPaneId = workspace
+                    .current()
+                    ?.panes.find((pane) => pane.notes.includes(note.id))?.id
+                  const snapshot = stored
+                    ? ({
+                        ...stored,
+                        body: JSON.parse(JSON.stringify(stored.body)) as Note['body'],
+                      } satisfies Note)
+                    : undefined
+                  const toastId = snapshot ? showDeletedToast(snapshot, openPaneId) : undefined
+                  // The writes leave in this press, never after the dialog's
+                  // promise. Only their settlement waits: a refused delete
+                  // rolls its own row back, so the user is told instead and
+                  // the receipt goes away with the note that stayed.
+                  void deleteNote(props.ready, note.id)?.catch(() => {
+                    if (toastId) toaster.dismiss(toastId)
+                    setDeleteFailure(note.title)
+                  })
+                }}
+              >
+                {t('note.deleteConfirm')}
+              </AlertDialogClose>
+            </div>
+          </>
+        )}
+      </AlertDialogContent>
+    </AlertDialog>
+
+    {/* A folder's own question: it deletes structure, never a note, so its
+        answer says so and runs in the confirming press like the note's. */}
+    <AlertDialog controller={removeFolderConfirmed.controller}>
+      <AlertDialogBackdrop />
+      <AlertDialogContent<{ id: string; name: string }>>
+        {(state) => (
+          <>
+            <div class="confirm-copy">
+              <AlertDialogTitle>
+                {t('folder.deleteTitle', { name: state.payload?.name ?? '' })}
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                {t('folder.deleteDescription')}
+              </AlertDialogDescription>
+            </div>
+            <div class="dialog-actions">
+              <AlertDialogClose>{t('action.cancel')}</AlertDialogClose>
+              <AlertDialogClose
+                data-variant="solid"
+                value="confirm"
+                action={() => {
+                  const folder = state.payload
+                  if (!folder) return
+                  // The tree leaves the folder in this press, never after
+                  // the dialog's promise: closing it republishes the list.
+                  pruneFolderExpansion(folder.id)
+                  deleteFolder(props.ready, folder.id)
+                }}
+              >
+                {t('folder.deleteConfirm')}
+              </AlertDialogClose>
+            </div>
+          </>
+        )}
+      </AlertDialogContent>
+    </AlertDialog>
+    </aside>
+  )
+
   return (
     <main
       class="shell"
       ref={shell}
       data-layout={layout()}
-      data-stacked={collapsed() ? undefined : stacked() || undefined}
+      data-stacked={stacked() || undefined}
       style={shellTemplate()}
     >
       {/* One component owns the listeners, so they go with it when the app does. */}
@@ -1195,666 +1933,17 @@ export function Notes(props: NotesProps) {
           </div>
         </>
       </Show>
-      <Show when={!collapsed()}>
-        <aside
-          class="sidebar"
-          aria-label={t('app.notesSidebar')}
-          data-file-drop={fileDropActive() ? '' : undefined}
-          onDragEnter={sidebarDragEnter}
-          onDragOver={sidebarDragOver}
-          onDragLeave={sidebarDragLeave}
-          onDrop={(event) => void sidebarDrop(event)}
-        >
-        <PanelTabs
-          order={tabOrder()}
-          view={view()}
-          onSelect={selectTab}
-          onReorder={moveTab}
-          onSearch={showFind}
-          leading={
-            layout() === 'focus' ? (
-              <span class="panel-logo-spacer" aria-hidden="true" />
-            ) : (
-              panelToggle()
-            )
-          }
-          actions={
-            <>
-              <SavedWorkspacesControl
-                workspace={workspace}
-                onManage={() => openSettings('workspace')}
-              />
-              <PanelIconButton
-                label={t('app.settings')}
-                testid="settings"
-                onPrefetch={() => void SettingsDialog.preload()}
-                onClick={() => showSettings()}
-              >
-                <Icon name="cog" />
-              </PanelIconButton>
-              <PanelIconButton
-                label={t('panel.close')}
-                testid="notes-close"
-                onClick={() => toggleNotes(true)}
-              >
-                <Icon name="x" />
-              </PanelIconButton>
-            </>
-          }
-          status={
-            // The panel's status line: the store's state and the note count,
-            // in the slot the startup shell paints its "opening" hint in. It is
-            // secondary text, not a card — no frame, no fill, no shape, no rule
-            // — and the only colour it spends is the warning on the word when
-            // the store refuses.
-            <p class="hint panel-status" data-state={collectionStatus()} data-testid="status">
-              <span class="panel-status-word">{statusWord(collectionStatus())}</span>
-              <span aria-hidden="true">·</span>
-              <span class="panel-status-count">
-                <span data-testid="note-count">{noteCount()}</span>{' '}
-                {t('panel.noteUnit', { count: noteCount() })}
-              </span>
-              <span class="visually-hidden">{statusMeaning()}</span>
-            </p>
-          }
-        />
-
-        <Show when={deleteFailure()}>
-          {(title) => (
-            <p class="hint" data-tone="alert" data-testid="delete-failure" role="status">
-              {t('panel.deleteFailure', { title: title() })}
-            </p>
-          )}
-        </Show>
-
-        <StoreAlert />
-
-        <Show when={vaultAlert()}>
-          {(message) => (
-            <p class="hint" data-tone="alert" data-testid="vault-banner" role="status">
-              <span>{message()}</span>
-              <Show when={vaultState().status === 'needs-permission'}>
-                {' '}
-                <button
-                  type="button"
-                  class="vault-reconnect"
-                  data-testid="vault-reconnect"
-                  onClick={() => void reconnectVault()}
-                >
-                  {t('vault.reconnect')}
-                </button>
-              </Show>
-            </p>
-          )}
-        </Show>
-
-        <Show when={vaultWriteError()}>
-          {(reason) => (
-            <p class="hint" data-tone="alert" data-testid="vault-error" role="alert">
-              {t('vault.writeError', { reason: reason() })}
-            </p>
-          )}
-        </Show>
-
-        <Show when={view() === 'pinned' && visibleNotes().length === 0}>
-          <p class="hint" data-testid="no-pinned">
-            {t('panel.noPinned')}
-          </p>
-        </Show>
-
-        <ScrollArea
-          class="notes-scroll"
-          type="auto"
-          onContextMenu={openListMenu}
-          ref={(element) => {
-            rowsElement = element
-          }}
-        >
-          <ScrollAreaViewport role="region" aria-label={t('panel.noteListAria')}>
-            <ScrollAreaContent>
-              <ul class="notes">
-          {/* One row per kind:id. A write republishes the tree as new row
-              objects, not new ids, so `For` keeps the element (and the menu or
-              field open inside it) and the row re-reads its live note. */}
-          <For each={rowKeys()}>
-            {(key) => {
-              const row = () => rowByKey().get(key)
-              const depth = () => row()?.depth ?? 0
-              const folder = () => {
-                const current = row()
-                return current?.kind === 'folder' ? folderById(current.id) : undefined
-              }
-              const noteId = () => {
-                const current = row()
-                return current?.kind === 'note' ? current.id : null
-              }
-              const filePath = () => {
-                const current = row()
-                return current?.kind === 'file' ? current.id : null
-              }
-              const isExpanded = () => {
-                const current = folder()
-                return current ? expandedFolders().has(current.id) : false
-              }
-
-              return (
-                <>
-                  <Show when={folder()}>
-                    {(current) => {
-                      // Per row, so a closed menu knows where focus belongs: into
-                      // the rename field the action just opened, or back to the row.
-                      let rowElement: HTMLElement | undefined
-                      let field: HTMLInputElement | undefined
-                      const moveTargets = () => folderMoveTargets(folders(), current().id)
-
-                      return (
-                        <li
-                          class="folder"
-                          data-testid="folder"
-                          data-depth={depth()}
-                          data-row={key}
-                          data-dragging={isDragged('folder', current().id) ? '' : undefined}
-                          data-drop={markedFolder(current().id) ? '' : undefined}
-                          data-insert={insertSide('folder', current().id)}
-                          style={depthStyle(depth()) + (dragOffset('folder', current().id) ?? '')}
-                          onPointerDown={(event) =>
-                            startRowDrag(event, folderSource(current()))
-                          }
-                        >
-                          <Menu
-                            onAction={(action) => chooseFolderAction(current(), action)}
-                          >
-                            {/* The whole row is the folder's context area, the way a
-                                note row is: a right-click anywhere opens its actions. */}
-                            <MenuContextTrigger
-                              ref={(element) => (rowElement = element)}
-                              class="folder-row"
-                              data-testid="folder-context"
-                              onClick={(event) => {
-                                if (renamingFolder() === current().id) return
-                                const target = event.target as HTMLElement | null
-                                // The name and the disclosure own their press;
-                                // anywhere else on the row toggles the folder.
-                                if (
-                                  target?.closest('.folder-title, .folder-toggle, .folder-rename')
-                                )
-                                  return
-                                toggleFolder(current().id)
-                              }}
-                            >
-                              <button
-                                type="button"
-                                class="folder-toggle"
-                                data-testid="folder-toggle"
-                                aria-expanded={isExpanded() ? 'true' : 'false'}
-                                aria-label={
-                                  isExpanded()
-                                    ? t('folder.collapse', { name: current().name })
-                                    : t('folder.expand', { name: current().name })
-                                }
-                                onClick={() => toggleFolder(current().id)}
-                              >
-                                <Icon name={isExpanded() ? 'chevron-down' : 'chevron-right'} />
-                              </button>
-                              <Show
-                                when={renamingFolder() === current().id}
-                                fallback={
-                                  <button
-                                    type="button"
-                                    class="folder-title"
-                                    data-testid="folder-title"
-                                    onClick={(event) => {
-                                      if (event.button !== 0) return
-                                      toggleFolder(current().id)
-                                    }}
-                                  >
-                                    {current().name}
-                                  </button>
-                                }
-                              >
-                                <input
-                                  ref={(element) => {
-                                    field = element
-                                    // The press that created this row is still focusing the
-                                    // control that made it when the field mounts, so the
-                                    // focus is taken once that press settles.
-                                    queueMicrotask(() => {
-                                      element.focus()
-                                      element.select()
-                                    })
-                                  }}
-                                  class="folder-rename"
-                                  data-testid="folder-rename"
-                                  aria-label={t('folder.renameLabel', { name: current().name })}
-                                  value={folderDraft()}
-                                  onInput={(event) => setFolderDraft(event.currentTarget.value)}
-                                  onBlur={() => finishFolderRename(current())}
-                                  onKeyDown={(event) => {
-                                    if (event.key === 'Enter') {
-                                      event.preventDefault()
-                                      event.currentTarget.blur()
-                                    } else if (event.key === 'Escape') {
-                                      // Escape drops the draft: the row is cleared
-                                      // first, so the blur finds no rename in flight
-                                      // and nothing is written.
-                                      event.preventDefault()
-                                      cancelFolderRename(current())
-                                      event.currentTarget.blur()
-                                    }
-                                  }}
-                                />
-                              </Show>
-                            </MenuContextTrigger>
-                            <MenuContent
-                              finalFocus={() =>
-                                renamingFolder() === current().id ? field : rowElement
-                              }
-                            >
-                              <MenuItem value="new-subfolder">{t('folder.newSubfolder')}</MenuItem>
-                              <MenuItem value="rename">{t('action.rename')}</MenuItem>
-                              <MenuItem
-                                value="open-all"
-                                disabled={folderNoteCount(current().id) === 0}
-                              >
-                                {t('folder.openAll')}
-                              </MenuItem>
-                              {/* Filing without a drag, and the keyboard path to
-                                  it: only the folders that can adopt this one. */}
-                              <Show when={moveTargets().length > 0}>
-                                <MenuSub>
-                                  <MenuSubTrigger>
-                                    {t('note.moveTo')}
-                                    <Icon name="chevron-down" class="menu-sub-mark" />
-                                  </MenuSubTrigger>
-                                  <MenuSubContent>
-                                    <For each={moveTargets()}>
-                                      {(target) => (
-                                        <MenuItem value={target.value}>{target.label}</MenuItem>
-                                      )}
-                                    </For>
-                                  </MenuSubContent>
-                                </MenuSub>
-                              </Show>
-                              <Show when={canRevealVaultItem() && current().vaultPath}>
-                                <MenuItem value="reveal">
-                                  {t('action.showInExplorer')}
-                                </MenuItem>
-                              </Show>
-                              <MenuSeparator />
-                              <MenuItem value="delete" destructive>
-                                {t('action.delete')}
-                              </MenuItem>
-                            </MenuContent>
-                          </Menu>
-                        </li>
-                      )
-                    }}
-                  </Show>
-                  <Show when={noteId()}>
-                    {(id) => (
-                      // The note re-reads the live row, so the text and the pin
-                      // follow a write while the element (and its menu) stay.
-                      <Show when={noteById(id())}>
-                        {(note) => {
-                          // Per row, so a closed menu knows where focus belongs: into
-                          // the rename field the action just opened, or back to the row.
-                          // The row is what the age opens beside, so it is a signal: the
-                          // tooltip reads its anchor again every time it places itself.
-                          const [row, setRow] = createSignal<HTMLElement>()
-                          let field: HTMLInputElement | undefined
-                          const moveTargets = () => noteMoveTargets(folders(), note())
-
-                          return (
-                            <li
-                              class="note"
-                              data-pinned={note().pinned || undefined}
-                              data-state={rowState(note().id)}
-                              data-depth={depth()}
-                              data-row={key}
-                              data-dragging={isDragged('note', note().id) ? '' : undefined}
-                              data-insert={insertSide('note', note().id)}
-                              style={depthStyle(depth()) + (dragOffset('note', note().id) ?? '')}
-                              onPointerDown={(event) => startRowDrag(event, noteSource(note()))}
-                              onPointerEnter={() => preloadNoteEditor()}
-                              onFocusIn={() => preloadNoteEditor()}
-                            >
-                              <Menu onAction={(action) => chooseNoteAction(note(), action)}>
-                                {/* The whole row is the context area: a right-click anywhere
-                                    on it opens the note's own actions. */}
-                                <MenuContextTrigger
-                                  ref={(element) => setRow(element)}
-                                  class="note-row"
-                                  data-testid="note-context"
-                                  onClick={(event) => {
-                                    if (renaming() === note().id) return
-                                    const target = event.target as HTMLElement | null
-                                    // The row opens the note anywhere the controls are not:
-                                    // the pin and the trash own their press, the title owns
-                                    // its own click, and the rename field owns the typing.
-                                    if (target?.closest('.note-actions, .note-title, .note-rename'))
-                                      return
-                                    workspace.open(note().id)
-                                  }}
-                                >
-                                  {/* The name and its age share the row's free width: the
-                                      title truncates instead of crowding the controls, and
-                                      the age sits under the name. The row's `data-state`
-                                      paints the text, never a shape. */}
-                                  <span class="note-copy">
-                                    <Show
-                                      when={renaming() === note().id}
-                                      fallback={
-                                        <Tooltip>
-                                          <TooltipTrigger
-                                            render={(part) => (
-                                              <button
-                                                {...part}
-                                                type="button"
-                                                class="note-title"
-                                                data-testid="note-title"
-                                                onClick={(event) => {
-                                                  if (event.button !== 0) return
-                                                  workspace.open(note().id)
-                                                }}
-                                              >
-                                                {note().title}
-                                              </button>
-                                            )}
-                                          />
-                                          {/* The age opens at the row's trailing edge, past the
-                                              delete control, so reading a name never covers it. */}
-                                          <TooltipContent anchor={row()} side="right">
-                                            <time datetime={isoTimestamp(note().updatedAt)}>
-                                              {editedTime(note().updatedAt)}
-                                            </time>
-                                          </TooltipContent>
-                                        </Tooltip>
-                                      }
-                                    >
-                                      <input
-                                        ref={(element) => {
-                                          field = element
-                                          element.focus()
-                                          element.select()
-                                        }}
-                                        class="note-rename"
-                                        data-testid="note-rename"
-                                        aria-label={t('note.renameLabel', { title: note().title })}
-                                        value={nameDraft()}
-                                        onInput={(event) =>
-                                          setNameDraft(event.currentTarget.value)
-                                        }
-                                        onBlur={() => finishRename(note())}
-                                        onKeyDown={(event) => {
-                                          if (event.key === 'Enter') {
-                                            event.preventDefault()
-                                            event.currentTarget.blur()
-                                          } else if (event.key === 'Escape') {
-                                            event.preventDefault()
-                                            event.currentTarget.blur()
-                                          }
-                                        }}
-                                      />
-                                    </Show>
-                                    {/* The row's state for a reader who cannot see the
-                                        weight and colour: one clipped pixel, out of flow. */}
-                                    <Show when={rowStateLabel(note().id)}>
-                                      <span class="visually-hidden">
-                                        {rowStateLabel(note().id)}
-                                      </span>
-                                    </Show>
-                                  </span>
-                                  <div class="note-actions">
-                                    <Tooltip>
-                                      <TooltipTrigger
-                                        render={(part) => (
-                                          <button
-                                            {...part}
-                                            type="button"
-                                            class="note-action"
-                                            aria-label={t('note.pinLabel', { title: note().title })}
-                                            aria-pressed={note().pinned ? 'true' : 'false'}
-                                            onClick={() =>
-                                              setPinned(props.ready, note().id, !note().pinned)
-                                            }
-                                          >
-                                            <Icon name="pushpin" class="note-pin" />
-                                          </button>
-                                        )}
-                                      />
-                                      <TooltipContent>
-                                        {note().pinned ? t('note.unpinHint') : t('note.pinHint')}
-                                      </TooltipContent>
-                                    </Tooltip>
-                                    <Tooltip>
-                                      <TooltipTrigger
-                                        render={(part) => (
-                                          <button
-                                            {...part}
-                                            type="button"
-                                            class="note-action"
-                                            aria-label={t('note.deleteLabel', {
-                                              title: note().title,
-                                            })}
-                                            onClick={() => void requestDelete(note())}
-                                          >
-                                            <Icon name="trash" />
-                                          </button>
-                                        )}
-                                      />
-                                      <TooltipContent>{t('note.deleteHint')}</TooltipContent>
-                                    </Tooltip>
-                                  </div>
-                                </MenuContextTrigger>
-                                <MenuContent
-                                  finalFocus={() =>
-                                    renaming() === note().id ? field : row()
-                                  }
-                                >
-                                  <MenuItem value="open">{t('action.open')}</MenuItem>
-                                  <MenuItem value="open-in-pane" disabled={!canAddPane()}>
-                                    {t('note.openInNewPane')}
-                                  </MenuItem>
-                                  <MenuItem value="rename">{t('action.rename')}</MenuItem>
-                                  <MenuItem value="pin">
-                                    {note().pinned ? t('note.unpinAction') : t('note.pinAction')}
-                                  </MenuItem>
-                                  {/* Filing without a drag, and the keyboard path to
-                                      it: every folder by path, with Root from inside. */}
-                                  <Show when={moveTargets().length > 0}>
-                                    <MenuSub>
-                                      <MenuSubTrigger>
-                                        {t('note.moveTo')}
-                                        <Icon name="chevron-down" class="menu-sub-mark" />
-                                      </MenuSubTrigger>
-                                      <MenuSubContent>
-                                        <For each={moveTargets()}>
-                                          {(target) => (
-                                            <MenuItem value={target.value}>
-                                              {target.label}
-                                            </MenuItem>
-                                          )}
-                                        </For>
-                                      </MenuSubContent>
-                                    </MenuSub>
-                                  </Show>
-                                  <Show when={canRevealVaultItem() && note().vaultPath}>
-                                    <MenuItem value="reveal">
-                                      {t('action.showInExplorer')}
-                                    </MenuItem>
-                                  </Show>
-                                  <MenuSeparator />
-                                  <MenuItem value="delete" destructive>
-                                    {t('action.delete')}
-                                  </MenuItem>
-                                </MenuContent>
-                              </Menu>
-                            </li>
-                          )
-                        }}
-                      </Show>
-                    )}
-                  </Show>
-                  <Show when={filePath()}>
-                    {(path) => (
-                      <li
-                        class="vault-file"
-                        data-testid="vault-file"
-                        data-kind={mediaKindOf(path()) ?? undefined}
-                        data-depth={depth()}
-                        data-row={key}
-                        data-state={rowState(vaultFileTabId(path()))}
-                        style={depthStyle(depth())}
-                      >
-                        <Menu
-                          onAction={(action) => {
-                            if (action === 'reveal') revealVaultItem(path())
-                          }}
-                        >
-                          <MenuContextTrigger
-                            class="vault-file-row"
-                            data-testid="vault-file-context"
-                            disabled={!canRevealVaultItem()}
-                          >
-                            <button
-                              type="button"
-                              class="vault-file-open"
-                              aria-label={vaultFileLabel(path())}
-                              onClick={() => workspace.open(vaultFileTabId(path()))}
-                            >
-                              <span class="vault-file-name">{baseVaultName(path())}</span>
-                              <span class="vault-file-badge" aria-hidden="true">
-                                {fileExtension(path())}
-                              </span>
-                            </button>
-                          </MenuContextTrigger>
-                          <MenuContent>
-                            <MenuItem value="reveal">{t('action.showInExplorer')}</MenuItem>
-                          </MenuContent>
-                        </Menu>
-                      </li>
-                    )}
-                  </Show>
-                </>
-              )
-            }}
-          </For>
-              </ul>
-            </ScrollAreaContent>
-          </ScrollAreaViewport>
-          <ScrollAreaScrollbar orientation="vertical">
-            <ScrollAreaThumb />
-          </ScrollAreaScrollbar>
-        </ScrollArea>
-
-        {/* Created from the list's blank space, at the pointer. */}
-        <Menu
-          controller={listMenu}
-          onAction={(action) => {
-            if (action === 'new-note') actions['note.new'].run()
-            else if (action === 'new-folder') createFolderAt(null)
-          }}
-        >
-          <MenuContent>
-            <MenuItem value="new-note" disabled={!actions['note.new'].enabled()}>
-              {t('app.newNote')}
-            </MenuItem>
-            <MenuItem value="new-folder">{t('panel.newFolder')}</MenuItem>
-          </MenuContent>
-        </Menu>
-
-        {/* One dialog for the whole list, not one per row: a note is asked
-            about by name, and the answer belongs to the row that asked. */}
-        <AlertDialog controller={removeConfirmed.controller}>
-          <AlertDialogBackdrop />
-          <AlertDialogContent<{ id: string; title: string }>>
-            {(state) => (
-              <>
-                <div class="confirm-copy">
-                  <AlertDialogTitle>
-                    {t('note.deleteTitle', { title: state.payload?.title ?? '' })}
-                  </AlertDialogTitle>
-                  <AlertDialogDescription>
-                    {t('note.deleteDescription')}
-                  </AlertDialogDescription>
-                </div>
-                <div class="dialog-actions">
-                  <AlertDialogClose>{t('action.cancel')}</AlertDialogClose>
-                  <AlertDialogClose
-                    data-variant="solid"
-                    value="confirm"
-                    action={() => {
-                      const note = state.payload
-                      if (!note) return
-                      // The copy is taken before the delete lands: it is what the
-                      // toast's Undo puts back, and it is a plain clone so the
-                      // deleted row never stays referenced by a live proxy.
-                      const stored = props.ready.notes.get(note.id)
-                      const openPaneId = workspace
-                        .current()
-                        ?.panes.find((pane) => pane.notes.includes(note.id))?.id
-                      const snapshot = stored
-                        ? ({
-                            ...stored,
-                            body: JSON.parse(JSON.stringify(stored.body)) as Note['body'],
-                          } satisfies Note)
-                        : undefined
-                      const toastId = snapshot ? showDeletedToast(snapshot, openPaneId) : undefined
-                      // The writes leave in this press, never after the dialog's
-                      // promise. Only their settlement waits: a refused delete
-                      // rolls its own row back, so the user is told instead and
-                      // the receipt goes away with the note that stayed.
-                      void deleteNote(props.ready, note.id)?.catch(() => {
-                        if (toastId) toaster.dismiss(toastId)
-                        setDeleteFailure(note.title)
-                      })
-                    }}
-                  >
-                    {t('note.deleteConfirm')}
-                  </AlertDialogClose>
-                </div>
-              </>
-            )}
-          </AlertDialogContent>
-        </AlertDialog>
-
-        {/* A folder's own question: it deletes structure, never a note, so its
-            answer says so and runs in the confirming press like the note's. */}
-        <AlertDialog controller={removeFolderConfirmed.controller}>
-          <AlertDialogBackdrop />
-          <AlertDialogContent<{ id: string; name: string }>>
-            {(state) => (
-              <>
-                <div class="confirm-copy">
-                  <AlertDialogTitle>
-                    {t('folder.deleteTitle', { name: state.payload?.name ?? '' })}
-                  </AlertDialogTitle>
-                  <AlertDialogDescription>
-                    {t('folder.deleteDescription')}
-                  </AlertDialogDescription>
-                </div>
-                <div class="dialog-actions">
-                  <AlertDialogClose>{t('action.cancel')}</AlertDialogClose>
-                  <AlertDialogClose
-                    data-variant="solid"
-                    value="confirm"
-                    action={() => {
-                      const folder = state.payload
-                      if (!folder) return
-                      // The tree leaves the folder in this press, never after
-                      // the dialog's promise: closing it republishes the list.
-                      pruneFolderExpansion(folder.id)
-                      deleteFolder(props.ready, folder.id)
-                    }}
-                  >
-                    {t('folder.deleteConfirm')}
-                  </AlertDialogClose>
-                </div>
-              </>
-            )}
-          </AlertDialogContent>
-        </AlertDialog>
-        </aside>
+      <Show when={stacked()}>
+        <Drawer open={mobileSidebarOpen()} onOpenChange={setMobileSidebarOpen} side="start">
+          <DrawerBackdrop />
+          <DrawerContent class="sidebar-drawer">
+            <DrawerTitle class="visually-hidden">{t('app.notesSidebar')}</DrawerTitle>
+            {sidebarPanel()}
+          </DrawerContent>
+        </Drawer>
+      </Show>
+      <Show when={!stacked() && !collapsed()}>
+        {sidebarPanel()}
       </Show>
 
       {/* Settings belongs to the app, not to the panel: collapsed, the panel's
@@ -1934,7 +2023,8 @@ export function Notes(props: NotesProps) {
           onFocusWidth={chooseFocusWidth}
           preset={keymap.preset}
           panelToggle={
-            collapsed() && layout() !== 'focus'
+            ((!stacked() && collapsed() && layout() !== 'focus') ||
+              (stacked() && !mobileSidebarOpen() && layout() !== 'focus'))
               ? panelToggle('pane-panel-toggle')
               : undefined
           }
@@ -1948,13 +2038,14 @@ export function Notes(props: NotesProps) {
       <Menu
         controller={logoMenu}
         modal={false}
+        presentation="auto"
         onAction={chooseLogoAction}
         onOpenChange={(open) => {
           if (!open) cancelHoverClose()
         }}
       >
         <MenuContent
-          class="panel-logo-menu"
+          class="panel-logo-menu sidebar-menu"
           side="bottom"
           align="start"
           sideOffset={4}
@@ -1976,7 +2067,7 @@ export function Notes(props: NotesProps) {
             >
               <Icon name="workspaces" />
             </MenuSubTrigger>
-            <MenuSubContent class="saved-workspaces-menu">
+            <MenuSubContent class="saved-workspaces-menu sidebar-menu">
               <Show
                 when={workspace.saved().length > 0}
                 fallback={
@@ -2024,7 +2115,10 @@ export function Notes(props: NotesProps) {
             onOpenChange={setFindOpen}
             notes={notes()}
             folders={folders()}
-            onOpenNote={(id) => workspace.open(id)}
+            onOpenNote={(id) => {
+              workspace.open(id)
+              closeMobileSidebar()
+            }}
           />
         </Loading>
       </Show>

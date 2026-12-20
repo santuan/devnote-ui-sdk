@@ -123,6 +123,19 @@ body {
   outline-offset: -2px;
 }
 
+/* Stacked, the panel is a ui-sdk Drawer whose content drops its own padding and
+   gap so the aside fills the drawer with the panel's gutter. */
+.sidebar-drawer {
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
+
+.sidebar-drawer > .sidebar {
+  flex: 1 1 0%;
+  min-height: 0;
+}
+
 /* The panel's chrome is two rows: the identity control and the panel's own
    actions above, then the list controls with the store's status. The controls
    are 2rem squares because the startup shell reserves that exact box and the
@@ -256,6 +269,13 @@ body {
 .panel-logo-action svg {
   width: 1rem;
   height: 1rem;
+}
+
+/* The sidebar's menus present as bottom sheets on small touch screens; the
+   sheet keeps room for the phone's bottom gesture area. ui-sdk owns the sheet's
+   translation, --available-height and backdrop. */
+.sidebar-menu[data-presentation='sheet'] {
+  padding-bottom: max(calc(var(--ui-spacing) * 1), env(safe-area-inset-bottom));
 }
 
 .panel-tab-actions {
@@ -510,13 +530,6 @@ body {
   flex: 1 1 0%;
   min-height: 0;
   margin-inline-start: -0.5rem;
-}
-
-/* Wherever the panel is a row rather than a column — the narrow window — the
-   chrome alone can outgrow it. Keep one visible note and let the panel scroll
-   instead of collapsing the list to nothing. */
-.shell[data-stacked] .notes-scroll {
-  min-height: 6rem;
 }
 
 /* The row is the unit, not a box: it starts on the panel's gutter, so every
@@ -875,10 +888,11 @@ body {
 }
 
 /* Stacked from the viewport signal, not a media query: the share is inline
-   style, and inline style beats a media query. */
-.workspace-layout[data-stacked] {
-  flex-direction: column;
-  row-gap: 0.75rem;
+   style, and inline style beats a media query. Only the active pane paints,
+   filling the canvas like Focus without its gutters; the rest stay mounted and
+   hidden so their editors keep undo, cursor and scroll. */
+.workspace-layout[data-stacked] .pane:not([data-active]) {
+  display: none;
 }
 
 /* Focus keeps one active pane, centered between two equal gutters. The two
@@ -974,25 +988,18 @@ body {
 
 @media (max-width: 60rem) {
   /* A chosen layout never beats the narrow rule: the attribute selector matches
-     every layout and sits later than the override, which is equally specific. */
+     every layout and sits later than the override, which is equally specific.
+     Stacked, the notes panel is an offcanvas drawer, so the shell is the canvas. */
   .shell,
   .shell[data-layout] {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 2fr) minmax(0, 3fr);
-    grid-template-areas:
-      'sidebar'
-      'canvas';
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: 'canvas';
   }
 
   .shell-splitter {
     display: none;
   }
-
-  .sidebar {
-    border-bottom: 1px solid var(--line);
-  }
-
-  /* The list's `min-height` is declared once, on the two row stacks, above. */
 }
 
 .pane {
@@ -1020,6 +1027,10 @@ body {
 }
 
 .startup-pane-header .pane-panel-toggle {
+  display: none;
+}
+
+.shell[data-stacked] > .sidebar {
   display: none;
 }
 
@@ -1223,6 +1234,13 @@ body {
 /* Focus mode fixes the pane to its centered geometry, so the floating header
    is not a drag surface there: the pointer says so and a finger may scroll. */
 .workspace-layout[data-focus] .pane[data-placement='floating'] .pane-header {
+  cursor: default;
+  touch-action: auto;
+}
+
+/* Stacked paints a floating pane as the normal full-height active pane, so its
+   header is not a drag surface either. */
+.workspace-layout[data-stacked] .pane[data-placement='floating'] .pane-header {
   cursor: default;
   touch-action: auto;
 }
@@ -1468,6 +1486,46 @@ body {
   .pane-new-tab:hover {
     color: var(--ink);
   }
+}
+
+/* The stacked pane switcher is a quiet 2rem square in the active pane header. */
+.pane-switcher {
+  box-sizing: border-box;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color var(--duration-quick) var(--ease);
+}
+
+.pane-switcher svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pane-switcher:hover {
+    color: var(--ink);
+  }
+}
+
+.pane-switcher:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* The switcher menu presents as a bottom sheet on small touch screens; the
+   sheet keeps room for the phone's bottom gesture area. ui-sdk owns the sheet's
+   translation, --available-height and backdrop. */
+.pane-switcher-menu[data-presentation='sheet'] {
+  padding-bottom: max(calc(var(--ui-spacing) * 1), env(safe-area-inset-bottom));
 }
 
 /* Every open tab keeps its editor mounted. An inactive one stays laid out but

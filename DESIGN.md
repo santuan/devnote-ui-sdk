@@ -100,6 +100,24 @@ already made, so a change extends them instead of picking its own.
   header is the fixed chrome that keeps the way back in reach.
   <!-- 2026-12-12: "Que el abrir o cerrar el panel con el listado de notas, este como icono a la header izquierda antes de devnote" -->
 
+- **On stacked widths the notes panel is an offcanvas drawer and the canvas owns one pane.** At or
+  below `STACK_BELOW` (`960px`) the panel is a controlled ui-sdk `Drawer` (`side="start"`, backdrop,
+  focus trap and inert page) holding the same sidebar markup; its open state is transient, starts
+  closed and never writes the desktop `collapsed` hint. The single Devnote logo toggle stays in the
+  active pane header while the drawer is closed and in the panel row while open (Focus keeps its
+  pinned logo), so there are never two `notes-toggle` controls. Backdrop press, Escape, swipe, the
+  panel's close `×` and navigation that reveals canvas content (a note, vault file, open-all, new
+  note, Settings/Search, saved-workspace switch) close it, and crossing the breakpoint closes it.
+  The startup shell paints the same full-height canvas with the header toggle. Stacked shows only
+  the active pane, filling the canvas; inactive panes stay mounted so their editors keep undo,
+  cursor and scroll. When there is more than one pane, the active header carries a `workspaces`
+  pane-switcher menu (`presentation="auto"`) listing each pane by number and active note title and
+  activating the chosen pane. Stacked disables pane/tab drag, resize, minimize and floating geometry
+  and hides the tab menu's Float item; the saved column/floating layout returns when wide.
+  Why: an offcanvas panel gives the one visible pane the full screen, and stacking panes one below
+  the other spends the phone's height on chrome and leaves neither editor comfortable to read.
+  <!-- 2026-12-20: "la version mobile deberia tener un layouts que el sidebar aparece offcanvas" / "Tampoco esta resuelto como hacemos con las multiples panes. Pero que se abra una abajo de la otra no resulta del todo ideal." -->
+
 - **Storage durability has no shell chrome.** `ensurePersistentStorage()` resolves asynchronously and its
   answer is the copy in Settings › Data & Storage; `Home` passes that signal through to the dialog and no header
   renders it. The shell has no top bar and no badge, so nothing above the panel can grow or shift when
@@ -442,6 +460,20 @@ already made, so a change extends them instead of picking its own.
   Why: the list is where notes are managed, so its actions belong to the row instead of a header, and a
   keystroke-by-keystroke write would retitle every tab while a half-typed name flickers.
   <!-- 2026-12-12: "Agrega un boton derecho contextual sobre el item del listado de notas" / "va a tener el eliminar, abrir, abrir en una pane, y renombrar (va a ser inline y acepta el cambio con click afuera, recien ahi se actualizaria las pestañas)" -->
+
+- **Sidebar row menus open as bottom sheets on small touch screens.** The note, folder and vault-file
+  row menus (and the blank-list, collapsed-logo and saved-workspaces menus) pass
+  `presentation="auto"`: a small touch screen shows a ui-sdk bottom sheet, while desktop keeps the
+  anchored context menu. Because ui-sdk always keeps `MenuContextTrigger` menus as popovers, rows
+  open a controlled `Menu` through `ContextMenuArea` (`src/components/context-menu-area.tsx`):
+  right-click/pen opens at the pointer, the keyboard context-menu key anchors to the row, and touch
+  long press uses `bindHold`, mirroring ui-sdk's context trigger. The sheet-safe-area rules in
+  `src/styles/app.css` (`.sidebar-menu[data-presentation='sheet']` and
+  `.pane-switcher-menu[data-presentation='sheet']`) add only the phone's bottom safe-area inset;
+  `--available-height`, `--sheet-backdrop` and the sheet's drag `translate` stay ui-sdk's.
+  Why: row actions should sit under the thumb on a phone instead of in a tiny menu anchored to a
+  row that may be at the screen's edge, while a mouse keeps the familiar context-menu position.
+  <!-- 2026-12-20: "En el sidebar, que los contextual menu de cada item del listado de notas se abra como bottom." -->
 
 - **The list's blank space is a context menu too: New note and New folder.** A right-click outside
   the rows (including a fresh library with no notes) opens those two actions at the pointer; a row and

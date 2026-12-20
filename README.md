@@ -224,6 +224,13 @@ build picks through a Go dialog and writes with `VaultWriteBytes`. Images dragge
 operating system onto the sidebar are copied into the same `assets/` folder and appear in the
 tree; the app stops the browser's default drop navigation.
 
+When a desktop vault is active, pasting a `hex` annotation summary (`[hex-annotate … · … .hexannotation]`)
+formats it into a heading paragraph, the capture's `contact-sheet.webp` copied into `assets/`, the
+optional `Cropped to:` line and the timestamped observations as a nested bullet list. The Go
+`ReadHexAnnotationImage` binding only reads the contact sheet of a direct `.hexannotation` bundle
+under `%LocalAppData%\hex\annotations`; a web build or a desktop window without a vault pastes the
+summary as plain text.
+
 ## Export format
 
 Export produces one `.zip`:

@@ -1,0 +1,57 @@
+import { expect, test } from '@playwright/test'
+import { createNote } from './notes'
+
+// The sidebar row menus use presentation="auto": on a small touch screen they
+// open as bottom sheets (with the row's Rename action still focusing the inline
+// field), while a desktop window keeps the anchored context menu.
+
+test.describe('phone sidebar menus', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+
+  test('a row context menu opens as a bottom sheet and its rename focuses the field', async ({
+    page,
+  }) => {
+    await page.goto('/')
+    await expect(page.locator('.pane-empty')).toBeVisible()
+    await createNote(page)
+    await expect(page.getByTestId('pane-tab')).toHaveCount(1)
+
+    await page.getByTestId('notes-toggle').tap()
+    await expect(page.locator('[data-slot="drawer-content"]')).toBeVisible()
+    const row = page.locator('li.note').first()
+    const context = row.getByTestId('note-context')
+    await expect(context).toBeVisible()
+
+    await context.dispatchEvent('contextmenu', {
+      button: 2,
+      clientX: 24,
+      clientY: 120,
+    })
+    const menu = page.locator('[data-slot="menu-content"]')
+    await expect(menu).toBeVisible()
+    await expect(menu).toHaveAttribute('data-presentation', 'sheet')
+    const rename = page.getByRole('menuitem', { name: 'Rename' })
+    await expect(rename).toBeVisible()
+    await rename.tap()
+
+    const field = page.getByTestId('note-rename')
+    await expect(field).toBeFocused()
+    await field.fill('Sheet note')
+    await field.press('Enter')
+    await expect(page.getByTestId('note-title').filter({ hasText: 'Sheet note' })).toBeVisible()
+  })
+})
+
+test('a desktop row context menu stays an anchored popover', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('/')
+  await expect(page.locator('.pane-empty')).toBeVisible()
+  await createNote(page)
+
+  const row = page.locator('li.note').first()
+  await row.getByTestId('note-context').click({ button: 'right' })
+  const menu = page.locator('[data-slot="menu-content"]')
+  await expect(menu).toBeVisible()
+  await expect(menu).toHaveAttribute('data-presentation', 'popover')
+  await expect(page.getByRole('menuitem', { name: 'Rename' })).toBeVisible()
+})
