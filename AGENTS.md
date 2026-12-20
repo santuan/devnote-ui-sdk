@@ -270,6 +270,7 @@ already made (radius scale, motion tokens), so a change extends them instead of 
   that shell from each successful online navigation, and keeps runtime caching to `/assets/`,
   `/icons/` and the manifest. `e2e/pwa.spec.ts` loads the production preview, waits for the ready
   worker, goes offline and reloads into a note edit.
+- `scripts/pwa.mjs` also copies `dist/client/_shell.html` to `dist/client/index.html` for static hosts and Cloudflare's SPA fallback. `wrangler.jsonc` configures `devnote-ui-sdk` as an assets-only Worker over `./dist/client` with `not_found_handling: "single-page-application"`: `npx wrangler deploy` reads that config instead of Wrangler's TanStack Start autoconfiguration, which only knows `@tanstack/react-start` (this project uses `@tanstack/solid-start`).
 - `src/routes/__root.tsx` owns the `<title>Devnote</title>`, manifest link, icons and theme-color.
 
 ## Desktop (Windows, offline)

@@ -7,7 +7,7 @@
 // `src/lib/pwa.ts` skips desktop bindings, and the desktop server already
 // serves the assets locally.
 import { createHash } from 'node:crypto'
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const clientDir = fileURLToPath(new URL('../dist/client/', import.meta.url))
@@ -16,6 +16,12 @@ if (!existsSync(clientDir)) {
   console.error(`Missing ${clientDir}; run \`vite build\` first.`)
   process.exit(1)
 }
+
+// TanStack Start's SPA shell is `_shell.html`; static hosts and Cloudflare's
+// single-page-application fallback look for `index.html`. Wails' own deploy
+// script still copies it too.
+const shell = `${clientDir}_shell.html`
+if (existsSync(shell)) copyFileSync(shell, `${clientDir}index.html`)
 
 /** @param {string} dir @param {string} prefix @returns {string[]} */
 function walk(dir, prefix = '') {

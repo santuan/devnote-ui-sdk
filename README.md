@@ -65,6 +65,15 @@ navigation is offline and refreshes the cached shell on each successful online n
 build replaces the old cache on activate. Installation and service workers need a secure context
 (`https://` or `localhost`).
 
+## Deploying to Cloudflare Workers
+
+`wrangler.jsonc` deploys the web build as an assets-only Worker: `pnpm build` emits
+`dist/client` (including `index.html` copied from `_shell.html` and the generated
+`sw.js`), and the Worker serves it with `not_found_handling: "single-page-application"`.
+`npx wrangler deploy` uses that config directly instead of Wrangler's TanStack Start
+autoconfiguration, which expects `@tanstack/react-start` rather than
+`@tanstack/solid-start`.
+
 ## Desktop (Windows, offline)
 
 Wails v2 wraps the built SPA in one Windows executable (`build/bin/devnote.exe`,
