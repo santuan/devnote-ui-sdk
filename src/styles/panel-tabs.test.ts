@@ -169,7 +169,9 @@ describe('panel tabs', () => {
     expect(notesApp).toContain('leading={')
     expect(notesApp).toContain("collapsed() && layout() !== 'focus'")
     expect(notesApp).toContain("panelToggle('pane-panel-toggle')")
-    expect(notePanes).toContain('panelToggle={paneId === mainPaneId() ? props.panelToggle : undefined}')
+    expect(notePanes).toContain('panelToggle={panelToggleFor(paneId)}')
+    expect(notePanes).toContain('if (props.stacked()) {')
+    expect(notePanes).toContain('props.workspace.current()?.activePaneId === paneId')
     expect(notePanes).toContain('{props.panelToggle}')
     expect(block('.pane-panel-toggle')).toMatch(/margin-inline-start:\s*-0\.5rem;/)
     // The collapsed logo keeps a group gap before the note tabs, never a

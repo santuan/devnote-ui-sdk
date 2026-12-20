@@ -59,6 +59,13 @@ import { StoreAlert } from '~/components/store-alert'
 import { Splitter } from '~/components/splitter'
 import { VaultImageImport } from '~/components/vault-image-import'
 import { VaultInsertDialog } from '~/components/vault-insert-dialog'
+import {
+  endEdgeSwipe,
+  IDLE_EDGE_SWIPE,
+  moveEdgeSwipe,
+  startEdgeSwipe,
+  type EdgeSwipeState,
+} from '~/lib/edge-swipe'
 import { emptyDocument } from '~/lib/empty-document'
 import {
   createFolder,
@@ -205,6 +212,24 @@ function statusMeaningOf(status: string): string {
 function importReadFailure(fileName: string, error: unknown): ImportReport {
   const reason = error instanceof Error ? error.message : String(error)
   return { kind: 'read-failed', fileName, reason, tone: 'alert' }
+}
+
+const EDGE_SWIPE_IGNORED =
+  'input, textarea, select, [contenteditable], [role="textbox"]'
+
+function edgeSwipeIgnored(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false
+  if (target.closest(EDGE_SWIPE_IGNORED)) return true
+  for (let node: Element | null = target; node; node = node.parentElement) {
+    const overflowX = getComputedStyle(node).overflowX
+    if (
+      (overflowX === 'auto' || overflowX === 'scroll') &&
+      node.scrollWidth > node.clientWidth + 1
+    ) {
+      return true
+    }
+  }
+  return false
 }
 
 export function Notes(props: NotesProps) {
@@ -460,6 +485,74 @@ export function Notes(props: NotesProps) {
     () => stacked(),
     () => {
       setMobileSidebarOpen(false)
+    },
+  )
+
+  // A rightward swipe from the left edge opens the closed stacked drawer. The
+  // listener is document-level and non-passive so it can stop the browser's
+  // own swipe/back/scroll once a horizontal rightward move is recognized,
+  // without an overlay stealing presses at the edge.
+  createEffect(
+    () => stacked() && !mobileSidebarOpen(),
+    (active) => {
+      if (!active || typeof document === 'undefined') return
+      let state: EdgeSwipeState = IDLE_EDGE_SWIPE
+
+      const onTouchStart = (event: TouchEvent) => {
+        const touch = event.touches[0]
+        if (!touch || event.touches.length !== 1) {
+          state = IDLE_EDGE_SWIPE
+          return
+        }
+        state = startEdgeSwipe({
+          enabled: true,
+          touchCount: event.touches.length,
+          x: touch.clientX,
+          y: touch.clientY,
+          ignored: edgeSwipeIgnored(event.target),
+        })
+      }
+
+      const onTouchMove = (event: TouchEvent) => {
+        const touch = event.touches[0]
+        if (!touch) {
+          state = IDLE_EDGE_SWIPE
+          return
+        }
+        const result = moveEdgeSwipe(state, {
+          touchCount: event.touches.length,
+          x: touch.clientX,
+          y: touch.clientY,
+        })
+        state = result.state
+        if (result.preventDefault && event.cancelable) event.preventDefault()
+      }
+
+      const onTouchEnd = (event: TouchEvent) => {
+        const wasHorizontal = state.phase === 'horizontal'
+        if (event.touches.length === 0) {
+          if (endEdgeSwipe(state).open) setMobileSidebarOpen(true)
+          state = IDLE_EDGE_SWIPE
+        } else {
+          state = { phase: 'cancelled' }
+        }
+        if (wasHorizontal && event.cancelable) event.preventDefault()
+      }
+
+      const onTouchCancel = () => {
+        state = IDLE_EDGE_SWIPE
+      }
+
+      document.addEventListener('touchstart', onTouchStart, { passive: false, capture: true })
+      document.addEventListener('touchmove', onTouchMove, { passive: false, capture: true })
+      document.addEventListener('touchend', onTouchEnd, { passive: false, capture: true })
+      document.addEventListener('touchcancel', onTouchCancel, { passive: false, capture: true })
+      return () => {
+        document.removeEventListener('touchstart', onTouchStart, true)
+        document.removeEventListener('touchmove', onTouchMove, true)
+        document.removeEventListener('touchend', onTouchEnd, true)
+        document.removeEventListener('touchcancel', onTouchCancel, true)
+      }
     },
   )
 
@@ -1236,7 +1329,7 @@ export function Notes(props: NotesProps) {
       onReorder={moveTab}
       onSearch={showFind}
       leading={
-        layout() === 'focus' ? (
+        layout() === 'focus' && !(stacked() && mobileSidebarOpen()) ? (
           <span class="panel-logo-spacer" aria-hidden="true" />
         ) : (
           panelToggle()
@@ -1921,7 +2014,9 @@ export function Notes(props: NotesProps) {
       <AppHotkeys hotkeys={keymap.hotkeys} actions={actions} />
       <Show when={layout() === 'focus'}>
         <>
-          <div class="focus-logo">{panelToggle()}</div>
+          <Show when={!(stacked() && mobileSidebarOpen())}>
+            <div class="focus-logo">{panelToggle()}</div>
+          </Show>
           <div class="focus-exit">
             <PanelIconButton
               label={t('panel.exitFocus')}
@@ -1934,7 +2029,12 @@ export function Notes(props: NotesProps) {
         </>
       </Show>
       <Show when={stacked()}>
-        <Drawer open={mobileSidebarOpen()} onOpenChange={setMobileSidebarOpen} side="start">
+        <Drawer
+          open={mobileSidebarOpen()}
+          onOpenChange={setMobileSidebarOpen}
+          side="start"
+          preventEdgeSwipe
+        >
           <DrawerBackdrop />
           <DrawerContent class="sidebar-drawer">
             <DrawerTitle class="visually-hidden">{t('app.notesSidebar')}</DrawerTitle>

@@ -63,6 +63,34 @@ test.describe('phone one-pane workspace', () => {
     await expect(page.locator('.pane[data-active] .pane-empty')).toBeVisible()
     await expect(switcher).toBeVisible()
   })
+
+  test('the closed drawer keeps the single logo toggle in the active pane header after a note opens in a new pane', async ({
+    page,
+  }) => {
+    await page.goto('/')
+    await expect(page.locator('.pane-empty')).toBeVisible()
+    await createNote(page)
+    await page.getByTestId('notes-toggle').tap()
+    await expect(page.locator('[data-slot="drawer-content"]')).toBeVisible()
+
+    const row = page.locator('li.note').first()
+    await row.getByTestId('note-context').dispatchEvent('contextmenu', {
+      button: 2,
+      clientX: 24,
+      clientY: 120,
+    })
+    const rowMenu = page
+      .locator('[data-slot="menu-content"]')
+      .filter({ has: page.getByRole('menuitem', { name: 'Open in a new pane' }) })
+    await rowMenu.getByRole('menuitem', { name: 'Open in a new pane' }).tap()
+    await expect(page.locator('[data-slot="drawer-content"]')).toHaveCount(0)
+
+    await expect(page.locator('.pane')).toHaveCount(2)
+    await expect(page.locator('.pane:visible')).toHaveCount(1)
+    await expect(page.getByTestId('notes-toggle')).toHaveCount(1)
+    await expect(page.getByTestId('notes-toggle')).toBeVisible()
+    await expect(page.locator('.pane[data-active] [data-testid="notes-toggle"]')).toBeVisible()
+  })
 })
 
 test('a desktop window keeps its columns and shows no pane switcher', async ({ page }) => {

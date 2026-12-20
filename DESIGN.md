@@ -118,6 +118,24 @@ already made, so a change extends them instead of picking its own.
   the other spends the phone's height on chrome and leaves neither editor comfortable to read.
   <!-- 2026-12-20: "la version mobile deberia tener un layouts que el sidebar aparece offcanvas" / "Tampoco esta resuelto como hacemos con las multiples panes. Pero que se abra una abajo de la otra no resulta del todo ideal." -->
 
+- **A rightward swipe from the left edge opens the closed stacked drawer.** At stacked touch widths only, a
+  document-level non-passive touch listener (`src/lib/edge-swipe.ts` holds the pure state machine) tracks a
+  single touch that starts within `EDGE_SWIPE_ZONE` (`24px`) of the left edge while the drawer is closed.
+  It stays pending through the slop, cancels without `preventDefault()` when vertical travel dominates,
+  leftward travel or a second finger appears, and ignores inputs, editable text and horizontal scrollers.
+  Once a rightward horizontal move is recognized it calls `preventDefault()` on `touchmove` and opens the
+  drawer on release after `EDGE_SWIPE_THRESHOLD` (`48px`); a tap at the edge is untouched, so the header
+  logo toggle still receives it. The shell sets `overscroll-behavior-x: none` and the ui-sdk `Drawer` sets
+  `preventEdgeSwipe` (which also stops taps right at its own edges). The listener is removed when the app
+  unmounts, leaves stacked width or opens the drawer.
+  Why: the panel is the phone's navigation and the gesture should follow the thumb from the edge
+  without an invisible overlay stealing taps or fighting vertical scroll. **Residual limit:** some OS or
+  browser edge gestures (notably iOS Safari's system back swipe and Android's edge navigation) are
+  reserved before web content can cancel them; the non-passive `preventDefault`, `overscroll-behavior-x`
+  and `preventEdgeSwipe` do everything the web platform allows, but a device whose OS claims the edge can
+  still trigger its own gesture.
+  <!-- 2026-12-20: "al hacer un swipe empezando desde la izquierda hasta la derecha se abra tambien el panel" / "En los celulares que pruebo si lo hago desde el border provoca que vuelva atras, como evitamos ese conflicto?" -->
+
 - **Storage durability has no shell chrome.** `ensurePersistentStorage()` resolves asynchronously and its
   answer is the copy in Settings › Data & Storage; `Home` passes that signal through to the dialog and no header
   renders it. The shell has no top bar and no badge, so nothing above the panel can grow or shift when

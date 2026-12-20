@@ -374,6 +374,18 @@ already made (radius scale, motion tokens), so a change extends them instead of 
   Settings/Search, saved-workspace switch) close it, and crossing the breakpoint closes it; the startup
   shell and `STARTUP_HINT_SCRIPT` paint the same full-canvas stacked geometry with the header toggle.
   Desktop keeps the resizable column and its persisted `collapsed` preference unchanged.
+- Stacked touch screens also open the closed drawer with a rightward swipe from the left edge:
+  `src/lib/edge-swipe.ts` is the pure gesture state machine (`EDGE_SWIPE_ZONE` 24px, `SLOP` 10px,
+  `THRESHOLD` 48px) and `notes-app.tsx` wires document-level non-passive touch listeners only while
+  `stacked() && !mobileSidebarOpen()`. Vertical scroll, taps, inputs/editable text and horizontal
+  scrollers are never blocked; once a rightward horizontal move is recognized, `touchmove` calls
+  `preventDefault()` and release past the threshold opens the drawer. The shell carries
+  `overscroll-behavior-x: none` and the ui-sdk `Drawer` sets `preventEdgeSwipe` (read when the content
+  mounts; it also suppresses taps right at the drawer's edges). Listeners are removed on unmount, when
+  leaving stacked width and when the drawer opens. OS-level edge gestures (iOS Safari back swipe,
+  Android edge navigation) can still be reserved before web content sees them; the web-side mitigations
+  do everything the platform allows. `src/lib/edge-swipe.test.ts`, `src/styles/mobile-swipe.test.ts` and
+  `e2e/mobile-sidebar.spec.ts` guard it.
 - Stacked also renders one pane: `.workspace-layout[data-stacked] .pane:not([data-active])` hides the
   rest while keeping them mounted, and `Pane` geometry paints the active pane full canvas (no column
   share or floating fixed box). Pane/tab drag, resize, minimize and the tab menu's Float item are

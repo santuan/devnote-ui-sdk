@@ -95,6 +95,9 @@ body {
   height: 100vh;
   height: 100dvh;
   overflow: hidden;
+  /* A horizontal edge swipe belongs to the stacked drawer, not the browser's
+     history swipe; local scrollers keep their own horizontal overflow. */
+  overscroll-behavior-x: none;
 }
 
 /* Focus mode keeps the same shell grid with the notes panel on the left; its

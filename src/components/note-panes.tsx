@@ -208,6 +208,18 @@ export function NotePanes(props: NotePanesProps) {
     const current = props.workspace.current()
     return current ? mainPane(current)?.id : undefined
   }
+  // Collapsed desktop mounts the toggle on the main pane; stacked mounts it on
+  // the active pane, which may be another column (or a floating panel) after
+  // "Open in a new pane". Only one pane ever receives it.
+  const panelToggleFor = (paneId: string) => {
+    if (!props.panelToggle) return undefined
+    if (props.stacked()) {
+      return props.workspace.current()?.activePaneId === paneId
+        ? props.panelToggle
+        : undefined
+    }
+    return paneId === mainPaneId() ? props.panelToggle : undefined
+  }
   // The handle between column `n` and `n + 1`; stable numbers, so a preview does
   // not remount the splitter under the pointer.
   const handles = createMemo(() =>
@@ -427,7 +439,7 @@ export function NotePanes(props: NotePanesProps) {
             focusMode={focusMode}
             focusWidth={focusPaneWidth}
             preset={props.preset}
-            panelToggle={paneId === mainPaneId() ? props.panelToggle : undefined}
+            panelToggle={panelToggleFor(paneId)}
             tabTargetAt={tabTargetAt}
             onTabHover={onTabHover}
             panelTargetAt={panelTargetAt}
