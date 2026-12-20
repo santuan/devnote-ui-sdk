@@ -40,7 +40,10 @@ describe('stacked left-edge swipe', () => {
     expect(app).toContain('if (result.preventDefault && event.cancelable) event.preventDefault()')
     expect(app).toContain('if (endEdgeSwipe(state).open) setMobileSidebarOpen(true)')
     expect(app).toContain('edgeSwipeIgnored(event.target)')
-    expect(app).toContain('[contenteditable]')
+    // The note editor is contenteditable and fills the canvas: the swipe must
+    // start over it too, so only form fields and horizontal scrollers opt out.
+    expect(app).toContain("const EDGE_SWIPE_IGNORED = 'input, textarea, select'")
+    expect(app).not.toContain('[contenteditable]')
     expect(app).toContain("overflowX === 'auto' || overflowX === 'scroll'")
   })
 

@@ -377,8 +377,10 @@ already made (radius scale, motion tokens), so a change extends them instead of 
 - Stacked touch screens also open the closed drawer with a rightward swipe from the left edge:
   `src/lib/edge-swipe.ts` is the pure gesture state machine (`EDGE_SWIPE_ZONE` 24px, `SLOP` 10px,
   `THRESHOLD` 48px) and `notes-app.tsx` wires document-level non-passive touch listeners only while
-  `stacked() && !mobileSidebarOpen()`. Vertical scroll, taps, inputs/editable text and horizontal
-  scrollers are never blocked; once a rightward horizontal move is recognized, `touchmove` calls
+  `stacked() && !mobileSidebarOpen()`. Vertical scroll, taps, form fields (`input`/`textarea`/`select`)
+  and horizontal scrollers are never blocked; the note editor is `contenteditable` and fills the
+  canvas, so it is intentionally not ignored and a swipe over an open note works too. Once a rightward
+  horizontal move is recognized, `touchmove` calls
   `preventDefault()` and release past the threshold opens the drawer. The shell carries
   `overscroll-behavior-x: none` and the ui-sdk `Drawer` sets `preventEdgeSwipe` (read when the content
   mounts; it also suppresses taps right at the drawer's edges). Listeners are removed on unmount, when

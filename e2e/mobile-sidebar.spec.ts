@@ -93,6 +93,29 @@ async function swipeFromLeftEdge(page: Page, points: Point[]): Promise<boolean[]
   }, { points })
 }
 
+/**
+ * A real touch stream through Chromium's input pipeline, not a synthetic
+ * TouchEvent: hit testing, touch-action and the non-passive listener all run
+ * the way a phone drives them.
+ */
+async function swipeWithDeviceEvents(page: Page, points: Point[]): Promise<void> {
+  const session = await page.context().newCDPSession(page)
+  const at = (point: Point) => [{ x: point.x, y: point.y, id: 1 }]
+  await session.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: at(points[0]!),
+  })
+  for (const point of points.slice(1)) {
+    await page.waitForTimeout(16)
+    await session.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: at(point),
+    })
+  }
+  await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await session.detach()
+}
+
 async function expectDrawerClosed(page: Page): Promise<void> {
   await expect(page.locator('[data-slot="drawer-content"]')).toHaveCount(0)
   await expect(page.locator('.sidebar')).toHaveCount(0)
@@ -181,6 +204,66 @@ test.describe('phone left-edge swipe', () => {
     await expect(page.getByTestId('notes-toggle')).toHaveAttribute('aria-pressed', 'true')
   })
 
+  test('a rightward swipe from the left edge works over an open note editor', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.locator('.pane-empty')).toBeVisible()
+    await expect(page.locator('.pane-skeleton')).toHaveCount(0)
+    await createNote(page)
+    await expect(page.locator('.ProseMirror')).toBeVisible()
+    await expect(page.locator('[data-slot="drawer-content"]')).toHaveCount(0)
+
+    // The swipe starts on the editable note body, which fills the canvas.
+    const start = await page.locator('.ProseMirror').evaluate((element) => {
+      const box = element.getBoundingClientRect()
+      return { x: Math.min(20, box.left + 2), y: box.top + 60 }
+    })
+    const target = await page.evaluate(({ x, y }) => {
+      const element = document.elementFromPoint(x, y)
+      return {
+        tag: element?.tagName ?? null,
+        editable: element?.closest('[contenteditable]') !== null,
+      }
+    }, start)
+    expect(target.editable).toBe(true)
+
+    await swipeFromLeftEdge(page, [
+      start,
+      { x: start.x + 16, y: start.y + 2 },
+      { x: start.x + 84, y: start.y + 4 },
+    ])
+    await expect(page.locator('[data-slot="drawer-content"]')).toBeVisible()
+    await expect(page.locator('.sidebar')).toBeVisible()
+  })
+
+  test('real browser touch events from the left border open the drawer over the note', async ({
+    page,
+  }) => {
+    await page.goto('/')
+    await expect(page.locator('.pane-empty')).toBeVisible()
+    await expect(page.locator('.pane-skeleton')).toHaveCount(0)
+    await createNote(page)
+    await expect(page.locator('.ProseMirror')).toBeVisible()
+
+    const box = await page.locator('.ProseMirror').boundingBox()
+    expect(box).not.toBeNull()
+    const y = box!.y + 60
+    // Both the editor surface's left gutter (the border itself) and the editable
+    // body just inside the 24px edge zone must open the drawer with real touch.
+    for (const x of [8, 20]) {
+      await expect(page.locator('[data-slot="drawer-content"]')).toHaveCount(0)
+      await swipeWithDeviceEvents(page, [
+        { x, y },
+        { x: x + 16, y: y + 2 },
+        { x: x + 48, y: y + 3 },
+        { x: x + 90, y: y + 4 },
+      ])
+      await expect(page.locator('[data-slot="drawer-content"]')).toBeVisible()
+      await expect(page.locator('.sidebar')).toBeVisible()
+      await page.getByTestId('notes-close').tap()
+      await expect(page.locator('[data-slot="drawer-content"]')).toHaveCount(0)
+    }
+  })
+
   test('a vertical swipe from the left edge never prevents the scroll or opens the drawer', async ({
     page,
   }) => {
@@ -202,6 +285,7 @@ test.describe('phone left-edge swipe', () => {
 
   test('a tap at the left edge still presses the pane header toggle', async ({ page }) => {
     await page.goto('/')
+    await expect(page.locator('.pane-empty')).toBeVisible()
     await expect(page.locator('.pane-skeleton')).toHaveCount(0)
     const toggle = page.getByTestId('notes-toggle')
     const box = (await toggle.boundingBox())!

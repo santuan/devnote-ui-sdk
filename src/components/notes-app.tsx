@@ -146,6 +146,11 @@ export type NotesProps = { ready: NotesDatabase; durability: Durability | null }
 // one lives in its own chunk; the settings button and the import/export
 // controls warm theirs on hover or focus, while the keyboard-only palettes load
 // the first time their shortcut opens them.
+const SettingsLoading = () => (
+  <div class="settings-loading" role="status" aria-live="polite">
+    {t('settings.loading')}
+  </div>
+)
 const SettingsDialog = lazy(() =>
   import('~/components/settings-dialog').then((module) => ({
     default: module.SettingsDialog,
@@ -214,8 +219,7 @@ function importReadFailure(fileName: string, error: unknown): ImportReport {
   return { kind: 'read-failed', fileName, reason, tone: 'alert' }
 }
 
-const EDGE_SWIPE_IGNORED =
-  'input, textarea, select, [contenteditable], [role="textbox"]'
+const EDGE_SWIPE_IGNORED = 'input, textarea, select'
 
 function edgeSwipeIgnored(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return false
@@ -2050,7 +2054,7 @@ export function Notes(props: NotesProps) {
           icon row is gone, and the command menu is the only way in. Mounted
           here, its dialog answers whichever trigger opened it. */}
       <Show when={settingsMounted()}>
-        <Loading fallback={null}>
+        <Loading fallback={<Show when={settingsOpen()}><SettingsLoading /></Show>}>
           <SettingsDialog
             open={settingsOpen()}
             onOpenChange={setSettingsOpen}
@@ -2068,6 +2072,7 @@ export function Notes(props: NotesProps) {
             onImport={requestImport}
             onPrefetchExport={prefetchExport}
             onPrefetchImport={prefetchImport}
+            compact={viewport().width <= 640}
           />
         </Loading>
       </Show>

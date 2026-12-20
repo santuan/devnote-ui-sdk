@@ -122,7 +122,9 @@ already made, so a change extends them instead of picking its own.
   document-level non-passive touch listener (`src/lib/edge-swipe.ts` holds the pure state machine) tracks a
   single touch that starts within `EDGE_SWIPE_ZONE` (`24px`) of the left edge while the drawer is closed.
   It stays pending through the slop, cancels without `preventDefault()` when vertical travel dominates,
-  leftward travel or a second finger appears, and ignores inputs, editable text and horizontal scrollers.
+  leftward travel or a second finger appears, and ignores only form fields and horizontal scrollers —
+  the note editor is `contenteditable` and fills the canvas, so a swipe over an open note must still
+  open the panel.
   Once a rightward horizontal move is recognized it calls `preventDefault()` on `touchmove` and opens the
   drawer on release after `EDGE_SWIPE_THRESHOLD` (`48px`); a tap at the edge is untouched, so the header
   logo toggle still receives it. The shell sets `overscroll-behavior-x: none` and the ui-sdk `Drawer` sets
