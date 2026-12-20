@@ -114,6 +114,43 @@ test('the language control filters as it is typed, and types into itself', async
   await expect(editor).toBeFocused()
 })
 
+test('holding the language control opens its list without the note menu', async ({ page }) => {
+  const editor = await openCodeBlock(page, 'Language hold note')
+  const block = editor.locator('.code-block')
+  const language = block.getByRole('combobox', { name: 'Code block language' })
+  const box = (await language.boundingBox())!
+
+  await language.evaluate((element, point) => {
+    element.dispatchEvent(
+      new PointerEvent('pointerdown', {
+        bubbles: true,
+        cancelable: true,
+        pointerType: 'touch',
+        isPrimary: true,
+        button: 0,
+        clientX: point.x,
+        clientY: point.y,
+        pointerId: 1,
+      }),
+    )
+  }, { x: box.x + 8, y: box.y + 8 })
+
+  await expect(page.getByRole('option', { name: 'TypeScript', exact: true })).toBeVisible()
+  // Past the context area's 500ms hold delay the note menu stays closed.
+  await page.waitForTimeout(650)
+  await expect(page.getByRole('menuitem', { name: 'Format' })).toHaveCount(0)
+  await expect(block.locator('.code-block-language')).toBeVisible()
+})
+
+test('right-clicking a header control does not open the note menu', async ({ page }) => {
+  const editor = await openCodeBlock(page, 'Language context note')
+  const language = editor
+    .locator('.code-block')
+    .getByRole('combobox', { name: 'Code block language' })
+  await language.click({ button: 'right' })
+  await expect(page.getByRole('menuitem', { name: 'Format' })).toHaveCount(0)
+})
+
 test('a long code block keeps its header in view while it scrolls', async ({ page }) => {
   const editor = await openCodeBlock(page, 'Long code note')
   for (let line = 0; line < 40; line += 1) {

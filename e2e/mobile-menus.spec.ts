@@ -40,6 +40,37 @@ test.describe('phone sidebar menus', () => {
     await field.press('Enter')
     await expect(page.getByTestId('note-title').filter({ hasText: 'Sheet note' })).toBeVisible()
   })
+
+  test('the saved-workspaces selector keeps the default popover menu on a phone', async ({
+    page,
+  }) => {
+    await page.goto('/')
+    await expect(page.locator('.pane-empty')).toBeVisible()
+    await page.getByTestId('notes-toggle').tap()
+    await expect(page.locator('[data-slot="drawer-content"]')).toBeVisible()
+
+    await page.getByTestId('workspaces-selector').tap()
+    const menu = page.locator('[data-slot="menu-content"]')
+    await expect(menu).toBeVisible()
+    await expect(menu).toHaveAttribute('data-presentation', 'popover')
+    await expect(page.getByRole('menuitem', { name: 'Save current view…' })).toBeVisible()
+  })
+
+  test('the collapsed logo sheet shows labelled actions instead of icon-only squares', async ({
+    page,
+  }) => {
+    await page.goto('/')
+    await expect(page.locator('.pane-empty')).toBeVisible()
+    const toggle = page.getByTestId('notes-toggle')
+    await toggle.dispatchEvent('contextmenu', { clientX: 20, clientY: 20, button: 2 })
+
+    const menu = page.locator('.panel-logo-menu')
+    await expect(menu).toBeVisible()
+    await expect(menu).toHaveAttribute('data-presentation', 'sheet')
+    for (const label of ['Search notes', 'Saved workspaces', 'Settings']) {
+      await expect(menu.getByText(label, { exact: true })).toBeVisible()
+    }
+  })
 })
 
 test('a desktop row context menu stays an anchored popover', async ({ page }) => {

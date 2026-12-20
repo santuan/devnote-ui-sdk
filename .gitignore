@@ -17,10 +17,11 @@ odd/
 # Wails desktop build output. The embed target is `dist/client` (already
 # ignored); `build/bin` holds the compiled executables and any installer.
 build/bin/
-# Wails generates the default icon and Windows metadata scaffolding here on
-# the first build.
-build/appicon.png
-build/windows/
+# The app icon is project artwork, not build output: Wails reads
+# build/appicon.png and uses build/windows/icon.ico for the Windows executable.
+# Other Wails-generated Windows scaffolding (info.json, manifest) stays ignored.
+build/windows/*
+!build/windows/icon.ico
 wailsjs/
 # Wails writes this hash beside the frontend directory (the repo root here) to
 # decide whether `frontend:install` must run again.

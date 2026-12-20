@@ -423,9 +423,9 @@ describe('the stacked pane switcher', () => {
     expect(switcher).toBeLessThan(minimize)
   })
 
-  test('the switcher menu presents auto, lists visual panes and activates the choice', () => {
+  test('the switcher menu presents as a sheet, lists visual panes and activates the choice', () => {
     expect(panes).toContain('createMenuController()')
-    expect(panes).toMatch(/<Menu[\s\S]{0,200}presentation="auto"/)
+    expect(panes).toMatch(/<Menu[\s\S]{0,200}presentation="sheet"/)
     expect(panes).toContain('class="pane-switcher-menu"')
     expect(panes).toContain("aria-label={t('pane.switch')}")
     expect(panes).toContain('props.workspace.activate(paneId)')

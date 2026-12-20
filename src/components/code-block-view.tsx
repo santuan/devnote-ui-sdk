@@ -42,6 +42,13 @@ export const CodeBlockWithView = CodeBlockNode.extend({
       // The controls are not part of the text: the editor must not read them as
       // content or type into them.
       header.contentEditable = 'false'
+      // The note's context area listens for long-press and right-click bubbles.
+      // A press that starts in a header control belongs to that control (the
+      // title field, the language list, the copy button), so it never opens the
+      // note menu over the control being used.
+      const keepControlEvents = (event: Event) => event.stopPropagation()
+      header.addEventListener('pointerdown', keepControlEvents)
+      header.addEventListener('contextmenu', keepControlEvents)
       const pre = document.createElement('pre')
       const code = document.createElement('code')
       pre.appendChild(code)

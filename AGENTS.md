@@ -185,10 +185,13 @@ already made (radius scale, motion tokens), so a change extends them instead of 
   The area handles right-click/pen at the pointer, the keyboard context-menu key anchored to the row,
   and touch long press through `bindHold`; `MenuContextTrigger` cannot be used because ui-sdk always
   presents context-trigger menus as popovers. The folder and vault-file rows use the same area, and the
-  blank list, collapsed-logo and saved-workspaces menus also pass `presentation="auto"`: small touch
-  screens get a bottom sheet (with the safe-area padding on `.sidebar-menu[data-presentation='sheet']`),
-  desktop keeps the anchored menu. `--available-height`, `--sheet-backdrop` and the sheet's drag
-  `translate` stay ui-sdk's.
+  blank-list and collapsed-logo menus also pass `presentation="auto"`: small touch screens get a bottom
+  sheet (with the safe-area padding on `.sidebar-menu[data-presentation='sheet']`), desktop keeps the
+  anchored menu. On the logo sheet the actions show their icon plus a `.panel-logo-label` (hidden in the
+  icon-only popover) so the sheet does not read as a row of bare icons. The saved-workspaces selector
+  menu deliberately keeps ui-sdk's default grouped popover at every width (no `presentation`,
+  no `.sidebar-menu`). `--available-height`, `--sheet-backdrop` and the sheet's drag `translate` stay
+  ui-sdk's.
   Rename is inline and
   commits on blur through `renameNote` (`src/lib/notes-lifecycle.ts`); the field's draft stays local, so
   open tabs retitle on the commit and never per keystroke, and `renameNote` leaves `updatedAt` alone so
@@ -278,7 +281,10 @@ already made (radius scale, motion tokens), so a change extends them instead of 
   `/icons/` and the manifest. `e2e/pwa.spec.ts` loads the production preview, waits for the ready
   worker, goes offline and reloads into a note edit.
 - `scripts/pwa.mjs` also copies `dist/client/_shell.html` to `dist/client/index.html` for static hosts and Cloudflare's SPA fallback. `wrangler.jsonc` configures `devnote-ui-sdk` as an assets-only Worker over `./dist/client` with `not_found_handling: "single-page-application"`: `npx wrangler deploy` reads that config instead of Wrangler's TanStack Start autoconfiguration, which only knows `@tanstack/react-start` (this project uses `@tanstack/solid-start`).
-- `src/routes/__root.tsx` owns the `<title>Devnote</title>`, manifest link, icons and theme-color.
+- `src/routes/__root.tsx` owns the `<title>Devnote</title>`, manifest link, icons and the
+  `theme-color` pair: the default `#ffffff` plus a `media="(prefers-color-scheme: dark)"` `#121212`
+  meta that matches the app's dark `--surface`. The manifest itself has no media queries, so it keeps
+  the light default.
 
 ## Desktop (Windows, offline)
 
@@ -292,9 +298,11 @@ already made (radius scale, motion tokens), so a change extends them instead of 
 - Windows serves the app at `http://wails.localhost/` (secure context for OPFS).
   Do not switch to a custom scheme or rename the executable: the origin and the
   WebView2 user-data folder (`%APPDATA%\<binary>`) hold the notes.
-  `wails build -platform windows/amd64` writes `build/bin/devnote.exe`;
-  `build/appicon.png` is the source the `.ico` is generated from, and
-  `docs/desktop.md` holds the offline WebView2 requirements.
+  `wails build -platform windows/amd64` writes `build/bin/devnote.exe`. The Windows icon is tracked
+  project artwork, not Wails' generated default: `build/appicon.png` is the Devnote wordmark filling
+  almost the whole white square (~94% width), and `build/windows/icon.ico` is its multi-size ICO
+  (256/128/64/48/32/16). Wails only generates `icon.ico` when it is missing, so keep both files in
+  sync when changing the app icon. `docs/desktop.md` holds the offline WebView2 requirements.
 
 ## Shell
 
@@ -393,7 +401,7 @@ already made (radius scale, motion tokens), so a change extends them instead of 
   share or floating fixed box). Pane/tab drag, resize, minimize and the tab menu's Float item are
   disabled while stacked; a floating placement paints as a normal full-height pane and returns to its
   saved geometry when wide. When there is more than one pane, the active header shows the quiet
-  2rem `workspaces` pane switcher (`data-testid="pane-switcher"`), whose `presentation="auto"` menu
+  2rem `workspaces` pane switcher (`data-testid="pane-switcher"`), whose `presentation="sheet"` menu
   lists panes in visual order (docked columns then floating) as `Pane {index}: {title}` (or
   `t('pane.empty')`) and calls `workspace.activate` for the chosen pane; its safe-area sheet rule is
   `.pane-switcher-menu[data-presentation='sheet']`.

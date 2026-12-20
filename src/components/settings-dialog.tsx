@@ -76,6 +76,8 @@ type SettingsDialogProps = {
   /** Warm the export/import chunks when the pointer or focus reaches the control. */
   onPrefetchExport?: () => void
   onPrefetchImport?: () => void
+  /** Narrow viewports stack the section tabs above the panel instead of beside it. */
+  compact: boolean
 }
 
 function storageNote(durability: Durability | null): string {
@@ -120,7 +122,11 @@ export function SettingsDialog(props: SettingsDialogProps) {
   }
 
   return (
-    <Dialog open={props.open} onOpenChange={(open) => props.onOpenChange(open)}>
+    <Dialog
+      open={props.open}
+      onOpenChange={(open) => props.onOpenChange(open)}
+      presentation="auto"
+    >
       <DialogBackdrop />
       <DialogContent class="settings-dialog">
         <header class="settings-header">
@@ -131,7 +137,7 @@ export function SettingsDialog(props: SettingsDialogProps) {
         <Tabs
           value={props.tab}
           onValueChange={(next) => next && props.onTabChange(next)}
-          orientation="vertical"
+          orientation={props.compact ? 'horizontal' : 'vertical'}
           class="settings-tabs"
         >
           <TabsList aria-label={t('settings.sectionsAria')}>
@@ -204,67 +210,76 @@ export function SettingsDialog(props: SettingsDialogProps) {
           </TabsPanel>
 
           <TabsPanel value="data" class="settings-panel">
-            <div class="settings-sections">
-              <Show when={vaultAvailability() === 'desktop'}>
-                <VaultSettingsSection />
-              </Show>
-              <section>
-                <h3>{t('settings.data.heading')}</h3>
-                <p class="hint">{t('settings.data.hint')}</p>
-                <div class="dialog-actions">
-                  <Button
-                    data-testid="export"
-                    onClick={() => props.onExport()}
-                    onPointerEnter={() => props.onPrefetchExport?.()}
-                    onFocus={() => props.onPrefetchExport?.()}
-                  >
-                    {t('settings.data.export')}
-                  </Button>
-                  <Button
-                    data-testid="import"
-                    disabled={props.importing}
-                    onClick={() => props.onImport()}
-                    onPointerEnter={() => props.onPrefetchImport?.()}
-                    onFocus={() => props.onPrefetchImport?.()}
-                  >
-                    {t('settings.data.import')}
-                  </Button>
-                </div>
-                <Show when={props.importResult}>
-                  {(message) => (
-                    <p
-                      class="hint"
-                      role="status"
-                      data-tone={message().tone === 'alert' ? 'alert' : undefined}
-                      data-testid="import-result"
-                    >
-                      {importReportText(message())}
-                    </p>
-                  )}
-                </Show>
-              </section>
+            <ScrollArea class="settings-scroll" type="auto">
+              <ScrollAreaViewport role="region" aria-label={t('settings.dataRegionAria')}>
+                <ScrollAreaContent>
+                  <div class="settings-sections">
+                    <Show when={vaultAvailability() === 'desktop'}>
+                      <VaultSettingsSection />
+                    </Show>
+                    <section>
+                      <h3>{t('settings.data.heading')}</h3>
+                      <p class="hint">{t('settings.data.hint')}</p>
+                      <div class="dialog-actions">
+                        <Button
+                          data-testid="export"
+                          onClick={() => props.onExport()}
+                          onPointerEnter={() => props.onPrefetchExport?.()}
+                          onFocus={() => props.onPrefetchExport?.()}
+                        >
+                          {t('settings.data.export')}
+                        </Button>
+                        <Button
+                          data-testid="import"
+                          disabled={props.importing}
+                          onClick={() => props.onImport()}
+                          onPointerEnter={() => props.onPrefetchImport?.()}
+                          onFocus={() => props.onPrefetchImport?.()}
+                        >
+                          {t('settings.data.import')}
+                        </Button>
+                      </div>
+                      <Show when={props.importResult}>
+                        {(message) => (
+                          <p
+                            class="hint"
+                            role="status"
+                            data-tone={message().tone === 'alert' ? 'alert' : undefined}
+                            data-testid="import-result"
+                          >
+                            {importReportText(message())}
+                          </p>
+                        )}
+                      </Show>
+                    </section>
 
-              <section>
-                <h3>{t('settings.storage.heading')}</h3>
-                <p class="hint">{storageNote(props.durability)}</p>
-                <p class="hint">
-                  <span data-testid="settings-note-count">{props.noteCount}</span>{' '}
-                  {t('settings.storage.countSuffix', { count: props.noteCount })}
-                </p>
-                <div class="dialog-actions">
-                  <Button data-testid="reset-db" onClick={() => void resetConfirmed()}>
-                    {t('settings.storage.reset')}
-                  </Button>
-                </div>
-                <Show when={resetError()}>
-                  {(reason) => (
-                    <p class="hint" role="alert" data-testid="reset-error">
-                      {t('settings.reset.error', { reason: reason() })}
-                    </p>
-                  )}
-                </Show>
-              </section>
-            </div>
+                    <section>
+                      <h3>{t('settings.storage.heading')}</h3>
+                      <p class="hint">{storageNote(props.durability)}</p>
+                      <p class="hint">
+                        <span data-testid="settings-note-count">{props.noteCount}</span>{' '}
+                        {t('settings.storage.countSuffix', { count: props.noteCount })}
+                      </p>
+                      <div class="dialog-actions">
+                        <Button data-testid="reset-db" onClick={() => void resetConfirmed()}>
+                          {t('settings.storage.reset')}
+                        </Button>
+                      </div>
+                      <Show when={resetError()}>
+                        {(reason) => (
+                          <p class="hint" role="alert" data-testid="reset-error">
+                            {t('settings.reset.error', { reason: reason() })}
+                          </p>
+                        )}
+                      </Show>
+                    </section>
+                  </div>
+                </ScrollAreaContent>
+              </ScrollAreaViewport>
+              <ScrollAreaScrollbar orientation="vertical">
+                <ScrollAreaThumb />
+              </ScrollAreaScrollbar>
+            </ScrollArea>
           </TabsPanel>
         </Tabs>
 

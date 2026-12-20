@@ -436,6 +436,7 @@ export function NotePanes(props: NotePanesProps) {
             columns={columns}
             viewport={props.viewport}
             stacked={props.stacked}
+            focusLayout={props.focus}
             focusMode={focusMode}
             focusWidth={focusPaneWidth}
             preset={props.preset}
@@ -476,6 +477,8 @@ type PaneProps = {
   columns: () => Columns
   viewport: () => Bounds
   stacked: () => boolean
+  /** The user's Focus preference, even while stacked, so the pinned logo keeps its box. */
+  focusLayout: () => boolean
   focusMode: () => boolean
   focusWidth: () => number
   preset: () => Preset
@@ -535,7 +538,8 @@ function Pane(props: PaneProps) {
   })
   const [tabNameDraft, setTabNameDraft] = createSignal('', { ownedWrite: true })
   // The stacked pane switcher opens its own controlled menu so the button stays
-  // an ordinary icon control and the menu can present as a sheet on touch.
+  // an ordinary icon control and the menu presents as a sheet on mobile, with a
+  // pointer as well as by touch.
   const switcherMenu = createMenuController()
   const [switcherOpen, setSwitcherOpen] = createSignal(false, { ownedWrite: true })
   let switcherButton: HTMLButtonElement | undefined
@@ -1241,6 +1245,12 @@ function Pane(props: PaneProps) {
           </span>
         </Show>
 
+        {/* Stacked Focus pins the logo at the window corner, so the active
+            header reserves its box; the tab strip must not run under it. */}
+        <Show when={props.stacked() && props.focusLayout() && isActive()}>
+          <span class="panel-logo-spacer focus-pane-spacer" aria-hidden="true" />
+        </Show>
+
         {props.panelToggle}
 
         {/* One entry per open note. A dragged tab joins this pane from anywhere in
@@ -1485,7 +1495,7 @@ function Pane(props: PaneProps) {
           </Tooltip>
           <Menu
             controller={switcherMenu}
-            presentation="auto"
+            presentation="sheet"
             onOpenChange={(next) => setSwitcherOpen(next)}
             onAction={(paneId) => props.workspace.activate(paneId)}
           >

@@ -274,6 +274,27 @@ body {
   height: 1rem;
 }
 
+/* In the anchored column the actions are icon-only squares aligned under the
+   logo. Presented as a phone sheet they become ordinary labelled menu rows. */
+.panel-logo-label {
+  display: none;
+}
+
+.panel-logo-menu[data-presentation='sheet'] {
+  align-items: stretch;
+}
+
+.panel-logo-menu[data-presentation='sheet'] .panel-logo-action {
+  justify-content: flex-start;
+  width: 100%;
+  padding-inline: calc(var(--ui-spacing) * 2);
+  gap: calc(var(--ui-spacing) * 2);
+}
+
+.panel-logo-menu[data-presentation='sheet'] .panel-logo-label {
+  display: inline;
+}
+
 /* The sidebar's menus present as bottom sheets on small touch screens; the
    sheet keeps room for the phone's bottom gesture area. ui-sdk owns the sheet's
    translation, --available-height and backdrop. */
@@ -932,6 +953,18 @@ body {
   display: block;
   width: 2rem;
   height: 2rem;
+}
+
+/* Stacked Focus: the active header reserves the pinned logo's box like the
+   collapsed toggle does, and the switcher clears the pinned exit control. */
+.focus-pane-spacer {
+  flex: none;
+  margin-inline-start: -0.5rem;
+  margin-inline-end: 0.75rem;
+}
+
+.shell[data-layout='focus'] .pane-switcher {
+  margin-inline-end: 1.75rem;
 }
 
 .focus-exit {
@@ -2093,6 +2126,7 @@ body {
 
 .dialog-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0.5rem;
   margin-top: 1.25rem;
@@ -2175,10 +2209,63 @@ body {
 }
 
 
+/* Long localized actions wrap inside the panel instead of pushing past its
+   edge; a one-line button keeps the shared control height. */
+.settings-dialog .dialog-actions [data-slot='button'],
+.settings-dialog .saved-workspace-form [data-slot='button'] {
+  max-width: 100%;
+  height: auto;
+  min-height: 2rem;
+  padding-block: 0.25rem;
+  white-space: normal;
+  text-align: center;
+}
+
+/* Short windows, such as a phone in landscape, trade the dialog's generous
+   padding for room the tab panel can use. */
+@media (max-height: 30rem) {
+  .settings-dialog:not([data-presentation='sheet']) {
+    gap: 0.5rem;
+    padding-block: 1rem;
+  }
+
+  .settings-dialog:not([data-presentation='sheet']) .settings-tabs {
+    height: min(34rem, calc(100dvh - 6.5rem));
+  }
+}
+
+/* The settings chunk is lazy; a slow connection still gets an immediate answer
+   to the press while the chunk arrives. It takes no pointer events and sits
+   over the canvas like the leader chip, then gives way to the dialog. */
+.settings-loading {
+  position: fixed;
+  left: 50%;
+  bottom: 1rem;
+  z-index: 50;
+  padding: 0.375rem 0.625rem;
+  border: 1px solid #d8d8d8;
+  background: #ffffff;
+  color: #1a1a1a;
+  font-size: 0.75rem;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
 /* Settings carries a keymap: a name, its keys and two controls per row need more
    room than a plain form, so this dialog is wider than the shared default. */
 .settings-dialog {
   width: min(58rem, calc(100% - 2rem));
+  overflow: hidden;
+}
+
+/* The dialog widths above are for the centered card; a bottom sheet spans the
+   phone's width and takes the room it has above the keyboard. The panel keeps
+   the fixed height that stops tabs from jumping, capped by the sheet. */
+.settings-dialog[data-presentation='sheet'] {
+  width: 100%;
+  height: min(34rem, 85dvh, var(--available-height, 100dvh));
+  gap: 0.75rem;
+  padding: 1rem 1rem max(1.25rem, calc(env(safe-area-inset-bottom, 0px) + 0.75rem));
 }
 
 .image-lightbox {
@@ -2197,6 +2284,7 @@ body {
 
 .settings-header {
   display: flex;
+  flex: none;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
@@ -2209,13 +2297,40 @@ body {
 .settings-tabs {
   display: grid;
   grid-template-columns: 9rem minmax(0, 1fr);
-  height: min(34rem, calc(100vh - 10rem));
+  height: min(34rem, calc(100dvh - 8rem));
+}
+
+/* On narrow screens the tabs sit above the panel and scroll sideways if they
+   outgrow the row, so the panel keeps the full width for its controls. */
+.settings-tabs[data-orientation='horizontal'] {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.settings-dialog[data-presentation='sheet'] .settings-tabs {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto;
 }
 
 /* Pull the tab column left by the tab's own 0.75rem inline padding, so the
    labels line up with the dialog title while the click area keeps its size. */
 .settings-tabs > [data-slot='tabs-list'] {
   margin-inline-start: -0.75rem;
+}
+
+.settings-tabs[data-orientation='horizontal'] > [data-slot='tabs-list'] {
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.settings-tabs[data-orientation='horizontal'] > [data-slot='tabs-list']::-webkit-scrollbar {
+  display: none;
+}
+
+.settings-tabs[data-orientation='horizontal'] [data-slot='tabs-tab'] {
+  white-space: nowrap;
 }
 
 /* Each section fits the fixed height; the Keys and Workspace panels scroll
@@ -2225,6 +2340,10 @@ body {
   min-height: 0;
   overflow: hidden;
   padding-inline-start: 1rem;
+}
+
+.settings-tabs[data-orientation='horizontal'] > .settings-panel {
+  padding-inline-start: 0;
 }
 
 /* Data and Storage share one tab, kept as two sections with a clear break. */
@@ -2241,7 +2360,8 @@ body {
   height: 100%;
 }
 
-.settings-workspace {
+.settings-workspace,
+.settings-sections {
   /* The scrollbar sits over the viewport's edge, so the controls keep clear of it. */
   padding-inline-end: 0.75rem;
 }
@@ -2260,13 +2380,14 @@ body {
 .saved-workspace-form,
 .saved-workspace-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
 }
 
 .saved-workspace-field {
   display: flex;
-  flex: 1;
+  flex: 1 1 12rem;
   min-width: 0;
 }
 
@@ -2560,10 +2681,16 @@ body {
    lies about itself, and a rare long chord is worth one moved row. */
 .keymap-row {
   display: grid;
-  grid-template-columns: minmax(9rem, 1fr) minmax(6rem, max-content) auto auto;
+  grid-template-columns: minmax(9rem, 1fr) minmax(6rem, max-content) auto;
   align-items: center;
   gap: 0.25rem 0.75rem;
   padding-block: 0.1875rem;
+}
+
+.keymap-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.25rem;
 }
 
 .keymap-name {
@@ -2593,6 +2720,24 @@ body {
   margin: 0;
   color: var(--warning);
   font-size: 0.75rem;
+}
+
+/* On narrow screens the command name and its keys share the first line and the
+   two buttons sit under them together, instead of wrapping one by one or
+   running past the panel. */
+@media (max-width: 40rem) {
+  .keymap-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.25rem 0.5rem;
+  }
+
+  .keymap-actions {
+    grid-column: 1 / -1;
+  }
+
+  .keymap-error {
+    grid-column: 1 / -1;
+  }
 }
 
 /* The database did not open: there is nothing behind this to click through to,

@@ -2164,6 +2164,7 @@ export function Notes(props: NotesProps) {
             label={t('app.searchNotes')}
           >
             <Icon name="search" />
+            <span class="panel-logo-label">{t('app.searchNotes')}</span>
           </MenuItem>
           <MenuSub>
             <MenuSubTrigger
@@ -2171,6 +2172,7 @@ export function Notes(props: NotesProps) {
               aria-label={t('settings.saved.regionAria')}
             >
               <Icon name="workspaces" />
+              <span class="panel-logo-label">{t('settings.saved.regionAria')}</span>
             </MenuSubTrigger>
             <MenuSubContent class="saved-workspaces-menu sidebar-menu">
               <Show
@@ -2198,6 +2200,7 @@ export function Notes(props: NotesProps) {
             label={t('app.settings')}
           >
             <Icon name="cog" />
+            <span class="panel-logo-label">{t('app.settings')}</span>
           </MenuItem>
         </MenuContent>
       </Menu>

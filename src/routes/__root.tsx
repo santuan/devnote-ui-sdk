@@ -7,7 +7,14 @@ export const Route = createRootRoute({
   head: () => ({
     meta: [
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
+      // Light is the default browser/PWA chrome. Dark overrides it when the
+      // device prefers dark, matching the app's --surface (#121212).
       { name: 'theme-color', content: '#ffffff' },
+      {
+        name: 'theme-color',
+        content: '#121212',
+        media: '(prefers-color-scheme: dark)',
+      },
       { title: 'Devnote' },
     ],
     links: [

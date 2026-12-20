@@ -275,24 +275,26 @@ function CommandRow(props: { keymap: KeymapApi; id: CommandId }) {
     <li class="keymap-row">
       <span class="keymap-name">{commandName(props.id)}</span>
       <BindingKeys preset={preset()} id={props.id} />
-      <Button
-        data-testid={`record-${props.id}`}
-        onClick={() => {
-          setMessage(null)
-          recorder.startRecording()
-        }}
-      >
-        {recorder.isRecording() ? t('keymap.recording') : t('keymap.record')}
-      </Button>
-      <Button
-        data-testid={`reset-${props.id}`}
-        onClick={() => {
-          setMessage(null)
-          props.keymap.resetBinding(props.id)
-        }}
-      >
-        {t('keymap.reset')}
-      </Button>
+      <div class="keymap-actions">
+        <Button
+          data-testid={`record-${props.id}`}
+          onClick={() => {
+            setMessage(null)
+            recorder.startRecording()
+          }}
+        >
+          {recorder.isRecording() ? t('keymap.recording') : t('keymap.record')}
+        </Button>
+        <Button
+          data-testid={`reset-${props.id}`}
+          onClick={() => {
+            setMessage(null)
+            props.keymap.resetBinding(props.id)
+          }}
+        >
+          {t('keymap.reset')}
+        </Button>
+      </div>
       <Show when={message()}>
         {(problem) => (
           <p class="keymap-error" role="alert">

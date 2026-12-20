@@ -57,8 +57,10 @@ describe('the sidebar row menus', () => {
     expect(app).toMatch(/controller=\{listMenu\}[\s\S]{0,80}presentation="auto"/)
     expect(app).toMatch(/controller=\{logoMenu\}[\s\S]{0,120}presentation="auto"/)
     expect(app.match(/class="[^"]*\bsidebar-menu\b[^"]*"/g)?.length ?? 0).toBeGreaterThanOrEqual(4)
-    expect(saved).toMatch(/<Menu[\s\S]{0,80}presentation="auto"/)
-    expect(saved).toMatch(/class="[^"]*\bsidebar-menu\b[^"]*"/)
+    // The saved-workspaces selector keeps ui-sdk's default grouped popover at
+    // every width; its menu does not ask for sheet presentation.
+    expect(saved).not.toContain('presentation="auto"')
+    expect(saved).not.toContain('sidebar-menu')
   })
 
   test('each row menu names the row it acts on', () => {
@@ -66,6 +68,23 @@ describe('the sidebar row menus', () => {
     expect(app).toContain("t('folder.menuAria'")
     expect(app).toContain("t('vault.menuAria'")
     expect(app).toContain("t('panel.listMenuAria'")
+  })
+
+  test('the collapsed logo sheet shows each action label, not just its icon', () => {
+    expect(app.match(/<span class="panel-logo-label">/g) ?? []).toHaveLength(3)
+    expect(app).toContain("{t('app.searchNotes')}</span>")
+    expect(app).toContain("{t('settings.saved.regionAria')}</span>")
+    expect(app).toContain("{t('app.settings')}</span>")
+    expect(css).toMatch(/\.panel-logo-label \{\s*display: none;\s*\}/)
+    expect(css).toMatch(
+      /\.panel-logo-menu\[data-presentation='sheet'\] \.panel-logo-label \{\s*display: inline;\s*\}/,
+    )
+    const sheetAction =
+      /\.panel-logo-menu\[data-presentation='sheet'\] \.panel-logo-action \{([^}]*)\}/.exec(css)?.[1] ??
+      ''
+    expect(sheetAction).toContain('justify-content: flex-start')
+    expect(sheetAction).toContain('width: 100%')
+    expect(sheetAction).toContain('padding-inline: calc(var(--ui-spacing) * 2)')
   })
 })
 

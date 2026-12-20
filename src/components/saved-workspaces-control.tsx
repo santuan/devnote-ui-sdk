@@ -81,15 +81,10 @@ export function SavedWorkspacesControl(props: SavedWorkspacesControlProps) {
         />
         <TooltipContent>{t('settings.saved.regionAria')}</TooltipContent>
       </Tooltip>
-      <Menu
-        controller={menu}
-        presentation="auto"
-        onOpenChange={(next) => setOpen(next)}
-        onAction={choose}
-      >
+      <Menu controller={menu} onOpenChange={(next) => setOpen(next)} onAction={choose}>
         <MenuContent
           align="start"
-          class="saved-workspaces-menu sidebar-menu"
+          class="saved-workspaces-menu"
           aria-label={t('settings.saved.regionAria')}
           finalFocus={() => button}
         >

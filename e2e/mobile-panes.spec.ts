@@ -64,6 +64,53 @@ test.describe('phone one-pane workspace', () => {
     await expect(switcher).toBeVisible()
   })
 
+  test('stacked Focus keeps the pinned logo clear of the tab and the switcher clear of the exit', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        'devnote:sidebar',
+        JSON.stringify({
+          width: 320,
+          collapsed: true,
+          tabs: ['all', 'pinned', 'search'],
+          view: 'all',
+          layout: 'focus',
+          expandedFolders: [],
+          focusWidth: 720,
+          focusSidebarOpen: true,
+        }),
+      )
+    })
+    await page.goto('/')
+    await expect(page.locator('.pane-empty')).toBeVisible()
+    await expect(page.locator('main.shell')).toHaveAttribute('data-layout', 'focus')
+    await createNote(page)
+    const tab = page.getByTestId('pane-tab').first()
+    const box = (await tab.boundingBox())!
+    await tab.dispatchEvent('contextmenu', {
+      button: 2,
+      clientX: box.x + 10,
+      clientY: box.y + 10,
+    })
+    await page.getByRole('menuitem', { name: 'Open in a new pane' }).tap()
+    await expect(page.locator('.pane')).toHaveCount(2)
+
+    const logo = page.getByTestId('notes-toggle')
+    await expect(logo).toHaveCount(1)
+    await expect(logo).toBeVisible()
+    const logoBox = (await logo.boundingBox())!
+    const activeTab = (await page.locator('.pane[data-active] [data-testid="pane-tab"]').first().boundingBox())!
+    expect(activeTab.x).toBeGreaterThanOrEqual(logoBox.x + logoBox.width)
+
+    const exitBox = (await page.getByTestId('focus-exit').boundingBox())!
+    const switcher = page.getByTestId('pane-switcher')
+    const switcherBox = (await switcher.boundingBox())!
+    expect(switcherBox.x + switcherBox.width).toBeLessThanOrEqual(exitBox.x - 3)
+    await switcher.tap()
+    await expect(page.locator('.pane-switcher-menu')).toHaveAttribute('data-presentation', 'sheet')
+  })
+
   test('the closed drawer keeps the single logo toggle in the active pane header after a note opens in a new pane', async ({
     page,
   }) => {
@@ -91,6 +138,23 @@ test.describe('phone one-pane workspace', () => {
     await expect(page.getByTestId('notes-toggle')).toBeVisible()
     await expect(page.locator('.pane[data-active] [data-testid="notes-toggle"]')).toBeVisible()
   })
+})
+
+test('a narrow window with a mouse also presents the pane switcher as a sheet', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await expect(page.locator('.pane-empty')).toBeVisible()
+  await createNote(page)
+  await page.getByTestId('pane-tab').click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Open in a new pane' }).click()
+
+  await expect(page.locator('.pane')).toHaveCount(2)
+  const switcher = page.getByTestId('pane-switcher')
+  await expect(switcher).toBeVisible()
+  await switcher.click()
+  const menu = page.locator('.pane-switcher-menu')
+  await expect(menu).toBeVisible()
+  await expect(menu).toHaveAttribute('data-presentation', 'sheet')
 })
 
 test('a desktop window keeps its columns and shows no pane switcher', async ({ page }) => {

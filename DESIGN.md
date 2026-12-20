@@ -482,15 +482,18 @@ already made, so a change extends them instead of picking its own.
   <!-- 2026-12-12: "Agrega un boton derecho contextual sobre el item del listado de notas" / "va a tener el eliminar, abrir, abrir en una pane, y renombrar (va a ser inline y acepta el cambio con click afuera, recien ahi se actualizaria las pestañas)" -->
 
 - **Sidebar row menus open as bottom sheets on small touch screens.** The note, folder and vault-file
-  row menus (and the blank-list, collapsed-logo and saved-workspaces menus) pass
-  `presentation="auto"`: a small touch screen shows a ui-sdk bottom sheet, while desktop keeps the
-  anchored context menu. Because ui-sdk always keeps `MenuContextTrigger` menus as popovers, rows
-  open a controlled `Menu` through `ContextMenuArea` (`src/components/context-menu-area.tsx`):
-  right-click/pen opens at the pointer, the keyboard context-menu key anchors to the row, and touch
-  long press uses `bindHold`, mirroring ui-sdk's context trigger. The sheet-safe-area rules in
-  `src/styles/app.css` (`.sidebar-menu[data-presentation='sheet']` and
-  `.pane-switcher-menu[data-presentation='sheet']`) add only the phone's bottom safe-area inset;
-  `--available-height`, `--sheet-backdrop` and the sheet's drag `translate` stay ui-sdk's.
+  row menus (and the blank-list and collapsed-logo menus) pass `presentation="auto"`: a small touch
+  screen shows a ui-sdk bottom sheet, while desktop keeps the anchored context menu. On the logo sheet
+  the icon-only actions gain their visible `.panel-logo-label` text (hidden in the anchored column), so
+  a phone sheet reads as labelled rows instead of bare squares. The saved-workspaces selector menu is
+  the exception: it keeps ui-sdk's default grouped popover at every width, with no `presentation` and
+  no sheet class. Because ui-sdk always keeps `MenuContextTrigger` menus as popovers, rows open a
+  controlled `Menu` through `ContextMenuArea` (`src/components/context-menu-area.tsx`): right-click/pen
+  opens at the pointer, the keyboard context-menu key anchors to the row, and touch long press uses
+  `bindHold`, mirroring ui-sdk's context trigger. The sheet-safe-area rules in `src/styles/app.css`
+  (`.sidebar-menu[data-presentation='sheet']` and `.pane-switcher-menu[data-presentation='sheet']`) add
+  only the phone's bottom safe-area inset; `--available-height`, `--sheet-backdrop` and the sheet's drag
+  `translate` stay ui-sdk's.
   Why: row actions should sit under the thumb on a phone instead of in a tiny menu anchored to a
   row that may be at the screen's edge, while a mouse keeps the familiar context-menu position.
   <!-- 2026-12-20: "En el sidebar, que los contextual menu de cada item del listado de notas se abra como bottom." -->

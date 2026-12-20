@@ -56,7 +56,8 @@ it. Adding a language is a new catalog plus its entry in the locale registry.
 ## Offline PWA
 
 The production page build is installable and works offline. `public/manifest.webmanifest` supplies
-the name, standalone display and icons (`public/icons/icon-{192,512}.png`); `scripts/pwa.mjs` runs
+the name, standalone display and icons (`public/icons/icon-{192,512}.png`), and paired `theme-color`
+meta tags follow the app surface (`#ffffff` light, `#121212` dark); `scripts/pwa.mjs` runs
 after `pnpm build` and generates `dist/client/sw.js` with a content-hashed cache of the shell, every
 emitted chunk (including the lazily loaded editor, Markdown and SQLite chunks) and the manifest.
 `src/lib/pwa.ts` registers the worker after the page loads, only in production and never inside the
