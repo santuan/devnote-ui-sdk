@@ -398,7 +398,7 @@ already made, so a change extends them instead of picking its own.
   caret first moves to the pointed position, unless the point is inside the selection, so a mark
   applies where it was asked for and `Copy` still sees the selected text. A
   tab's own menu owns its Rename, its Move to the main pane and its Open in a new pane, Float while the
-  pane is docked, Close and Close tabs to the right; the header keeps only the panel's own controls
+  pane is docked, Close, Close all other tabs and Close tabs to the right; the header keeps only the panel's own controls
   (tabs and, on a floating panel, Minimize), never a control that closes the whole pane.
   Why: the actions belong to the text they act on, and a toolbar row would spend a line of the note's
   width on controls used in bursts; the header is the floating panel's chrome, which moves and

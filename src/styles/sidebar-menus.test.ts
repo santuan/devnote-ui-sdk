@@ -39,6 +39,14 @@ describe('the sidebar context menu area', () => {
     expect(area).toContain('onHold: ({ event }) =>')
     expect(area).toContain('onCleanup(() => stopHold?.())')
   })
+
+  test('touch native mode leaves the browser context menu to the browser', () => {
+    expect(area).toContain("touch?: 'hold' | 'native'")
+    expect(area).toContain("if (props.touch !== 'native')")
+    expect(area).toContain('NATIVE_TOUCH_WINDOW_MS')
+    expect(area).toContain("props.touch === 'native' && fromTouch")
+    expect(area).toContain("event.pointerType === 'touch' || event.pointerType === 'pen'")
+  })
 })
 
 describe('the sidebar row menus', () => {

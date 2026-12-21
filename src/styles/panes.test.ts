@@ -466,6 +466,27 @@ describe('the stacked pane switcher', () => {
   })
 })
 
+describe('the stacked note menu button', () => {
+  test('the button is a quiet square with gated hover and a focus ring', () => {
+    const control = /(^|\n)\.pane-note-menu \{([\s\S]*?)\n\}/.exec(css)!
+    expect(control).not.toBeNull()
+    expect(control[2]).toContain('width: 2rem')
+    expect(control[2]).toContain('height: 2rem')
+    expect(control[2]).toContain('border: 0')
+    expect(control[2]).toContain('background: none')
+    expect(control[2]).toContain('color: var(--muted)')
+    expect(css).toContain(
+      '@media (hover: hover) and (pointer: fine) {\n  .pane-note-menu:hover {\n    color: var(--ink);\n  }\n}',
+    )
+    expect(css).toMatch(/\.pane-note-menu:focus-visible \{[^}]*outline:/)
+  })
+
+  test('the button labels exist in both catalogs through t()', () => {
+    expect(translate('en', 'note.menuButton')).toBe('Note actions')
+    expect(translate('es', 'note.menuButton')).toBe('Acciones de la nota')
+  })
+})
+
 describe('floating geometry', () => {
   test('the view holds no size constant of its own', () => {
     expect(panes).not.toContain('FLOAT_SIZE')

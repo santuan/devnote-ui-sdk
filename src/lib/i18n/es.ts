@@ -73,6 +73,7 @@ export const es: Record<MessageKey, Message> = {
 
   'note.untitled': 'Sin título',
   'note.menuAria': (p: I18nParams) => `Acciones para ${p.title}`,
+  'note.menuButton': 'Acciones de la nota',
   'note.renameLabel': (p: I18nParams) => `Renombrar ${p.title}`,
   'note.pinLabel': (p: I18nParams) => `Fijar ${p.title}`,
   'note.deleteLabel': (p: I18nParams) => `Eliminar ${p.title}`,
@@ -100,6 +101,7 @@ export const es: Record<MessageKey, Message> = {
   'note.tabMenuMainPane': 'Mover al panel principal',
   'note.tabMenuFloat': 'Hacer flotante esta nota',
   'note.tabMenuCloseRight': 'Cerrar pestañas a la derecha',
+  'note.tabMenuCloseOthers': 'Cerrar todas las demás pestañas',
 
   'pane.title': 'Panel de nota',
   'pane.tabsAria': 'Notas en este panel',

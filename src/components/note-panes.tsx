@@ -554,6 +554,7 @@ function Pane(props: PaneProps) {
   const switcherMenu = createMenuController()
   const [switcherOpen, setSwitcherOpen] = createSignal(false, { ownedWrite: true })
   let switcherButton: HTMLButtonElement | undefined
+  let noteMenuButton: HTMLButtonElement | undefined
   // A double press opens the rename field itself, so the field has to take the
   // focus once it mounts; the menu hands it back on close through `finalFocus`.
   let focusTabRename = false
@@ -897,6 +898,21 @@ function Pane(props: PaneProps) {
   function canCloseTabsAfter(id: string) {
     const at = notes().indexOf(id)
     return at !== -1 && at < notes().length - 1
+  }
+
+  /** Closing the others needs at least one sibling tab beside this one. */
+  function canCloseOtherTabs(id: string) {
+    return notes().indexOf(id) !== -1 && notes().length > 1
+  }
+
+  /**
+   * The note body's menu on a phone: touch keeps the browser's own selection
+   * and context menu, so the stacked header carries a button that opens the
+   * editor actions as a sheet instead.
+   */
+  function openNoteMenu() {
+    if (!noteMenuButton) return
+    void noteMenu.open({ anchor: noteMenuButton })
   }
 
   /**
@@ -1331,6 +1347,8 @@ function Pane(props: PaneProps) {
                     else if (action === 'new-pane') openInNewPane(id)
                     else if (action === 'float') floatTab(id)
                     else if (action === 'close') props.workspace.closeNote(props.paneId, id)
+                    else if (action === 'close-others')
+                      props.workspace.closeOtherNotes(props.paneId, id)
                     else if (action === 'close-right')
                       props.workspace.closeNotesAfter(props.paneId, id)
                   }}
@@ -1449,6 +1467,9 @@ function Pane(props: PaneProps) {
                   </Show>
                   <MenuSeparator />
                   <MenuItem value="close">{t('action.close')}</MenuItem>
+                  <MenuItem value="close-others" disabled={!canCloseOtherTabs(id)}>
+                    {t('note.tabMenuCloseOthers')}
+                  </MenuItem>
                   <MenuItem value="close-right" disabled={!canCloseTabsAfter(id)}>
                     {t('note.tabMenuCloseRight')}
                   </MenuItem>
@@ -1483,6 +1504,37 @@ function Pane(props: PaneProps) {
             </Tooltip>
           </Show>
         </nav>
+
+        <Show
+          when={
+            props.stacked() &&
+            isActive() &&
+            notes().length > 0 &&
+            activeFile() === null
+          }
+        >
+          <Tooltip>
+            <TooltipTrigger
+              ref={(element) => {
+                noteMenuButton = element
+              }}
+              render={(part) => (
+                <button
+                  {...part}
+                  type="button"
+                  class="pane-note-menu"
+                  data-testid="note-menu-button"
+                  aria-label={t('note.menuButton')}
+                  aria-haspopup="menu"
+                  onClick={() => openNoteMenu()}
+                >
+                  <Icon name="ellipsis-vertical" />
+                </button>
+              )}
+            />
+            <TooltipContent>{t('note.menuButton')}</TooltipContent>
+          </Tooltip>
+        </Show>
 
         <Show when={props.stacked() && isActive() && (props.workspace.current()?.panes.length ?? 0) > 1}>
           <Tooltip>
@@ -1638,6 +1690,7 @@ function Pane(props: PaneProps) {
         >
           <ContextMenuArea
             controller={noteMenu}
+            touch="native"
             class="pane-panels"
             data-testid="note-context"
           >

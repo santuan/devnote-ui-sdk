@@ -10,6 +10,7 @@ import {
   activePane,
   clampFloating,
   closeAllPanes,
+  closeOtherTabs,
   closePane,
   closeTab,
   closeTabsAfter,
@@ -439,6 +440,36 @@ describe('closing the tabs to the right', () => {
   test('an unknown tab changes nothing', () => {
     const workspace = withNotes(2)
     expect(closeTabsAfter(workspace, workspace.panes[0]!.id, 'ghost')).toBe(workspace)
+  })
+})
+
+describe('closing the other tabs', () => {
+  test('keeps only the anchor and makes it the active tab', () => {
+    const workspace = withNotes(4)
+    const closed = closeOtherTabs(workspace, workspace.panes[0]!.id, 'n2')
+    expect(closed.panes[0]!.notes).toEqual(['n2'])
+    expect(closed.panes[0]!.activeNoteId).toBe('n2')
+    expect(closed.panes).toHaveLength(1)
+    expect(closed.columns).toHaveLength(1)
+    expectValidWorkspace(closed)
+  })
+
+  test('another pane keeps every tab it holds', () => {
+    const workspace = withTwoPanes()
+    const closed = closeOtherTabs(workspace, workspace.panes[0]!.id, 'n1')
+    expect(closed.panes[0]!.notes).toEqual(['n1'])
+    expect(closed.panes[1]!.notes).toEqual(['n2'])
+    expectValidWorkspace(closed)
+  })
+
+  test('a strip with only the anchor changes nothing', () => {
+    const workspace = withNotes(1)
+    expect(closeOtherTabs(workspace, workspace.panes[0]!.id, 'n1')).toBe(workspace)
+  })
+
+  test('an unknown tab changes nothing', () => {
+    const workspace = withNotes(2)
+    expect(closeOtherTabs(workspace, workspace.panes[0]!.id, 'ghost')).toBe(workspace)
   })
 })
 

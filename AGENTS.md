@@ -394,7 +394,14 @@ already made (radius scale, motion tokens), so a change extends them instead of 
 - The note body's Tiptap context menu is a controlled `Menu` opened through `ContextMenuArea` with
   `presentation="auto"` and `class="note-menu"` (`note-panes.tsx`): desktop keeps the anchored popover,
   small touch screens get a bottom sheet with `.note-menu[data-presentation='sheet']` safe-area padding.
-  The row/blank-list/logo menus keep their own `ContextMenuArea` controllers.
+  On touch the note body behaves like the browser's own editable surface:
+  `ContextMenuArea` runs with `touch="native"` (no `bindHold`, no `-webkit-touch-callout: none`,
+  touch/pen `contextmenu` left unprevented) and `NoteEditor`'s contextmenu caret placement skips a
+  touch press, so a long press selects words and opens the system menu. The stacked active pane header
+  then carries the quiet `2rem` `ellipsis-vertical` button (`data-testid="note-menu-button"`,
+  `t('note.menuButton')`, before the pane switcher) that opens the same menu as a sheet. The
+  row/blank-list/logo menus keep their own `ContextMenuArea` controllers with the long-press hold,
+  since those rows have no text to select.
 - Stacked also renders one pane: `.workspace-layout[data-stacked] .pane:not([data-active])` hides the
   rest while keeping them mounted, and `Pane` geometry paints the active pane full canvas (no column
   share or floating fixed box). Pane/tab drag, resize, minimize and the tab menu's Float item are
@@ -679,10 +686,12 @@ already made (radius scale, motion tokens), so a change extends them instead of 
   `onCreateNote(paneId)`, creating a note in that pane. Its CSS `order` keeps the end reorder line
   before it; an empty pane has no `+` because its centered `New note` button already asks for one.
 - A tab's own right-click menu owns its Rename, its **Move to the main pane** and its **Open in a new pane**,
-  plus **Float this note** only while the pane is docked, and, below a separator, its **Close** and
-  **Close tabs to the right**. The pane header keeps no move control of its own.
+  plus **Float this note** only while the pane is docked, and, below a separator, its **Close**,
+  **Close all other tabs** and **Close tabs to the right**. The pane header keeps no move control of its own.
   `closeTabsAfter` (`src/lib/workspace.ts`) keeps the anchor tab and the ones before it, and hands the pane
   to the anchor when the closing took the active tab; the item is disabled when nothing follows the tab.
+  `closeOtherTabs` keeps only the anchor tab in that pane and makes it active, leaving other panes alone;
+  the item is disabled when the pane holds just that tab.
   Both moves act on the tab that was right-clicked (never on whichever tab happens to be active). The main
   pane is the pane of the first docked column (`mainPane`): pinning merges the tab into that strip, and the
   emptied pane goes away with its column; it is disabled when the tab is already there or when no column is

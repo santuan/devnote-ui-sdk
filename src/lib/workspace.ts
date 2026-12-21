@@ -397,6 +397,32 @@ export function closeTabsAfter(
 }
 
 /**
+ * Closes every tab in the pane except `noteId`, which stays open and becomes the
+ * pane's active tab. Other panes keep their tabs, and the pane and its column
+ * survive because the anchor never leaves.
+ */
+export function closeOtherTabs(
+  workspace: Workspace,
+  paneId: string,
+  noteId: string,
+  now = Date.now(),
+): Workspace {
+  const pane = workspace.panes.find((candidate) => candidate.id === paneId)
+  if (!pane) return workspace
+  if (!pane.notes.includes(noteId) || pane.notes.length <= 1) return workspace
+
+  return {
+    ...workspace,
+    panes: workspace.panes.map((candidate) =>
+      candidate.id === paneId
+        ? { ...candidate, notes: [noteId], activeNoteId: noteId }
+        : candidate,
+    ),
+    updatedAt: now,
+  }
+}
+
+/**
  * Moves one tab to another position inside its own strip. `before` is a boundary
  * in the strip as it stands before the drop: `0` is the front and
  * `notes.length` the end, so the tab lands immediately before the tab currently

@@ -16,6 +16,7 @@ import {
   activatePane,
   activateTab,
   closeAllPanes,
+  closeOtherTabs,
   closeTab,
   closeTabsAfter,
   dockPane,
@@ -105,6 +106,12 @@ export function useWorkspace(db: NotesDatabase) {
     const workspace = current()
     if (!workspace) return
     save(closeTabsAfter(workspace, paneId, noteId), workspace)
+  }
+
+  function closeOtherNotes(paneId: string, noteId: string) {
+    const workspace = current()
+    if (!workspace) return
+    save(closeOtherTabs(workspace, paneId, noteId), workspace)
   }
 
   function move(paneId: string, target: PlacementTarget) {
@@ -259,6 +266,7 @@ export function useWorkspace(db: NotesDatabase) {
     activateNote,
     closeNote,
     closeNotesAfter,
+    closeOtherNotes,
     closeAll,
     move,
     moveNote,

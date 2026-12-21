@@ -70,6 +70,7 @@ export const en = {
 
   'note.untitled': 'Untitled',
   'note.menuAria': (p: I18nParams) => `Actions for ${p.title}`,
+  'note.menuButton': 'Note actions',
   'note.renameLabel': (p: I18nParams) => `Rename ${p.title}`,
   'note.pinLabel': (p: I18nParams) => `Pin ${p.title}`,
   'note.deleteLabel': (p: I18nParams) => `Delete ${p.title}`,
@@ -97,6 +98,7 @@ export const en = {
   'note.tabMenuMainPane': 'Move to the main pane',
   'note.tabMenuFloat': 'Float this note',
   'note.tabMenuCloseRight': 'Close tabs to the right',
+  'note.tabMenuCloseOthers': 'Close all other tabs',
 
   'pane.title': 'Note pane',
   'pane.tabsAria': 'Notes in this pane',

@@ -56,22 +56,65 @@ test.describe('phone sidebar menus', () => {
     await expect(page.getByRole('menuitem', { name: 'Save current view…' })).toBeVisible()
   })
 
-  test('the note body context menu opens as a bottom sheet on a phone', async ({ page }) => {
+  test('the note body menu opens from the mobile button as a bottom sheet on a phone', async ({
+    page,
+  }) => {
+    await page.goto('/')
+    await expect(page.locator('.pane-empty')).toBeVisible()
+    await createNote(page)
+    await expect(page.locator('.ProseMirror')).toBeVisible()
+
+    await page.getByTestId('note-menu-button').tap()
+    const menu = page.locator('.note-menu')
+    await expect(menu).toBeVisible()
+    await expect(menu).toHaveAttribute('data-presentation', 'sheet')
+    await expect(page.getByRole('menuitem', { name: 'Format' })).toBeVisible()
+  })
+
+  test('a touch long press on the note body keeps the browser context menu', async ({ page }) => {
     await page.goto('/')
     await expect(page.locator('.pane-empty')).toBeVisible()
     await createNote(page)
     const editor = page.locator('.ProseMirror')
     await expect(editor).toBeVisible()
-    await editor.dispatchEvent('contextmenu', {
-      button: 2,
-      clientX: 52,
-      clientY: 160,
+
+    // A touch press followed by the browser's contextmenu: the editor must
+    // leave the event alone so the system selection and its menu stay usable.
+    const prevented = await editor.evaluate((element) => {
+      const press = new PointerEvent('pointerdown', {
+        bubbles: true,
+        cancelable: true,
+        pointerType: 'touch',
+        isPrimary: true,
+        button: 0,
+        clientX: 52,
+        clientY: 160,
+      })
+      element.dispatchEvent(press)
+      const context = new MouseEvent('contextmenu', {
+        bubbles: true,
+        cancelable: true,
+        button: 0,
+        clientX: 52,
+        clientY: 160,
+      })
+      element.dispatchEvent(context)
+      element.dispatchEvent(
+        new PointerEvent('pointerup', {
+          bubbles: true,
+          cancelable: true,
+          pointerType: 'touch',
+          isPrimary: true,
+          button: 0,
+          clientX: 52,
+          clientY: 160,
+        }),
+      )
+      return context.defaultPrevented
     })
 
-    const menu = page.locator('.note-menu')
-    await expect(menu).toBeVisible()
-    await expect(menu).toHaveAttribute('data-presentation', 'sheet')
-    await expect(page.getByRole('menuitem', { name: 'Format' })).toBeVisible()
+    expect(prevented).toBe(false)
+    await expect(page.locator('.note-menu')).toHaveCount(0)
   })
 
   test('the collapsed logo sheet shows labelled actions instead of icon-only squares', async ({
@@ -98,6 +141,9 @@ test('a desktop note context menu stays an anchored popover', async ({ page }) =
   await createNote(page)
   const editor = page.locator('.ProseMirror')
   await expect(editor).toBeVisible()
+  // The mobile menu button stays out of the desktop header, where right-click
+  // already reaches the note menu.
+  await expect(page.getByTestId('note-menu-button')).toHaveCount(0)
   await editor.click({ button: 'right' })
   const menu = page.locator('.note-menu')
   await expect(menu).toBeVisible()

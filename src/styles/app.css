@@ -1558,6 +1558,40 @@ body {
   outline-offset: 1px;
 }
 
+/* The stacked note menu button is the phone's way into the editor actions:
+   touch long press belongs to the browser's text selection there. */
+.pane-note-menu {
+  box-sizing: border-box;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color var(--duration-quick) var(--ease);
+}
+
+.pane-note-menu svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pane-note-menu:hover {
+    color: var(--ink);
+  }
+}
+
+.pane-note-menu:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
 /* Every open tab keeps its editor mounted. An inactive one stays laid out but
    invisible, so coming back restores its undo history, cursor and scroll. */
 .pane-panels {

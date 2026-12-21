@@ -8,6 +8,7 @@ import chevronRight from './icons/chevron-right.svg?raw'
 import chevronUp from './icons/chevron-up.svg?raw'
 import cog from './icons/cog.svg?raw'
 import copy from './icons/copy.svg?raw'
+import ellipsisVertical from './icons/ellipsis-vertical.svg?raw'
 import expand from './icons/expand.svg?raw'
 import folderOpen from './icons/folder-open.svg?raw'
 import list from './icons/list.svg?raw'
@@ -34,6 +35,7 @@ const built = {
   'chevron-up': chevronUp,
   cog,
   copy,
+  'ellipsis-vertical': ellipsisVertical,
   expand,
   'folder-open': folderOpen,
   list,

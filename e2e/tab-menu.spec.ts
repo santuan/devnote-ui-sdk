@@ -56,3 +56,33 @@ test('a tab with nothing to its right cannot close the run', async ({ page }) =>
     'true',
   )
 })
+
+test('the tab menu closes every other tab and keeps the anchor active', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('.pane-empty')).toBeVisible()
+  for (const title of ['One', 'Two', 'Three', 'Four']) await createNote(page, title)
+  await expect(page.getByTestId('pane-tab')).toHaveCount(4)
+
+  const anchor = page.getByTestId('pane-tab').filter({ hasText: 'Two' })
+  await anchor.click({ button: 'right' })
+  await expect(page.getByRole('menuitem', { name: 'Rename' })).toBeVisible()
+  await page.getByRole('menuitem', { name: 'Close all other tabs' }).click()
+
+  await expect(page.getByTestId('pane-tab')).toHaveCount(1)
+  await expect(page.getByTestId('pane-tab')).toHaveText('Two')
+  await expect(page.getByTestId('pane-tab')).toHaveAttribute('aria-current', 'true')
+  await expect(page.locator('.pane[data-placement="column"]')).toHaveCount(1)
+})
+
+test('a single-tab strip cannot close other tabs', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('.pane-empty')).toBeVisible()
+  await createNote(page)
+  await expect(page.getByTestId('pane-tab')).toHaveCount(1)
+
+  await openTabMenu(page, 0)
+  await expect(page.getByRole('menuitem', { name: 'Close all other tabs' })).toHaveAttribute(
+    'aria-disabled',
+    'true',
+  )
+})

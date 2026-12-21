@@ -10,6 +10,9 @@ import { ImageWithNodeView } from './image-node-view'
 import { VaultFileWithNodeView } from './vault-file-node-view'
 
 const SAVE_DELAY = 200
+// A touch long press may end its pointer before the browser dispatches
+// contextmenu; that window still belongs to the native menu.
+const TOUCH_CONTEXT_WINDOW_MS = 1000
 
 
 type NoteEditorProps = {
@@ -90,14 +93,33 @@ export function NoteEditor(props: NoteEditorProps) {
     timer = setTimeout(flush, SAVE_DELAY)
   }
 
+  // A touch press selects words and opens the browser's own menu; the caret
+  // handler below must leave that selection alone.
+  let touchPressAt = -Infinity
+  function trackTouch(event: PointerEvent) {
+    if (event.type !== 'pointerdown') return
+    touchPressAt =
+      event.pointerType === 'touch' || event.pointerType === 'pen'
+        ? performance.now()
+        : -Infinity
+  }
+
   /**
    * The note body's menu opens at the pointer, so the caret has to follow it:
    * otherwise Bold would format wherever the last click left the selection. A
    * right-click inside the current selection keeps it, because that is what
-   * Copy and the marks read.
+   * Copy and the marks read. Touch is the browser's own menu, never ours.
    */
   function placeCaret(event: MouseEvent) {
     if (!editor) return
+    const pointerType = (event as PointerEvent).pointerType
+    if (
+      pointerType === 'touch' ||
+      pointerType === 'pen' ||
+      performance.now() - touchPressAt < TOUCH_CONTEXT_WINDOW_MS
+    ) {
+      return
+    }
     const at = editor.view.posAtCoords({ left: event.clientX, top: event.clientY })
     if (!at) return
     const { from, to } = editor.view.state.selection
@@ -106,7 +128,10 @@ export function NoteEditor(props: NoteEditorProps) {
     editor.view.dispatch(editor.view.state.tr.setSelection(TextSelection.near(resolved)))
   }
 
-  if (editor) host.addEventListener('contextmenu', placeCaret)
+  if (editor) {
+    host.addEventListener('contextmenu', placeCaret)
+    host.addEventListener('pointerdown', trackTouch, true)
+  }
 
   // The parent keeps this editor in a map the header actions address, so the
   // write belongs to the mount phase: doing it in the body is a write during
@@ -117,6 +142,7 @@ export function NoteEditor(props: NoteEditorProps) {
   onCleanup(() => {
     flush()
     host.removeEventListener('contextmenu', placeCaret)
+    host.removeEventListener('pointerdown', trackTouch, true)
     props.onReady?.(undefined)
     editor?.destroy()
     host.remove()
