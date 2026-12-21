@@ -25,6 +25,14 @@ describe('left-edge swipe to open the stacked drawer', () => {
     expect(startEdgeSwipe({ ...active, ignored: true, x: 4, y: 300 }).phase).toBe('idle')
   })
 
+  test('a swipe that starts on the logo toggle starts past the narrow edge zone', () => {
+    const started = startEdgeSwipe({ ...active, fromEdgeControl: true, x: 36, y: 24 })
+    expect(started.phase).toBe('pending')
+    expect(startEdgeSwipe({ ...active, fromEdgeControl: true, touchCount: 2, x: 36, y: 24 }).phase).toBe(
+      'idle',
+    )
+  })
+
   test('multi-touch is ignored at start and cancels an active gesture', () => {
     expect(startEdgeSwipe({ ...active, touchCount: 2, x: 4, y: 300 }).phase).toBe('idle')
 

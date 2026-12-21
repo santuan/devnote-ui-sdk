@@ -35,7 +35,8 @@ describe('the sidebar context menu area', () => {
     expect(area).toContain('bindHold(element, {')
     expect(area).toContain('keys: []')
     expect(area).toContain('disabled: () => !!props.disabled')
-    expect(area).toContain("onPress: ({ input }) => input === 'touch'")
+    expect(area).toContain("onPress: ({ input, event }) =>")
+    expect(area).toContain("props.canHold?.(event as PointerEvent)")
     expect(area).toContain('onHold: ({ event }) =>')
     expect(area).toContain('onCleanup(() => stopHold?.())')
   })
@@ -96,6 +97,13 @@ describe('sheet safe-area styling', () => {
       'padding-bottom: max(calc(var(--ui-spacing) * 1), env(safe-area-inset-bottom));',
     )
     expect(rule, 'the sheet translation belongs to ui-sdk').not.toContain('translate')
+  })
+
+  test('the note body context menu sheet also keeps the bottom safe area', () => {
+    const match = /\.note-menu\[data-presentation='sheet'\]\s*\{([^}]*)\}/.exec(css)
+    expect(match?.[1]).toContain(
+      'padding-bottom: max(calc(var(--ui-spacing) * 1), env(safe-area-inset-bottom));',
+    )
   })
 
   test('the check rejects a sheet without the safe-area padding', () => {

@@ -56,6 +56,24 @@ test.describe('phone sidebar menus', () => {
     await expect(page.getByRole('menuitem', { name: 'Save current view…' })).toBeVisible()
   })
 
+  test('the note body context menu opens as a bottom sheet on a phone', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.locator('.pane-empty')).toBeVisible()
+    await createNote(page)
+    const editor = page.locator('.ProseMirror')
+    await expect(editor).toBeVisible()
+    await editor.dispatchEvent('contextmenu', {
+      button: 2,
+      clientX: 52,
+      clientY: 160,
+    })
+
+    const menu = page.locator('.note-menu')
+    await expect(menu).toBeVisible()
+    await expect(menu).toHaveAttribute('data-presentation', 'sheet')
+    await expect(page.getByRole('menuitem', { name: 'Format' })).toBeVisible()
+  })
+
   test('the collapsed logo sheet shows labelled actions instead of icon-only squares', async ({
     page,
   }) => {
@@ -71,6 +89,20 @@ test.describe('phone sidebar menus', () => {
       await expect(menu.getByText(label, { exact: true })).toBeVisible()
     }
   })
+})
+
+test('a desktop note context menu stays an anchored popover', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await page.goto('/')
+  await expect(page.locator('.pane-empty')).toBeVisible()
+  await createNote(page)
+  const editor = page.locator('.ProseMirror')
+  await expect(editor).toBeVisible()
+  await editor.click({ button: 'right' })
+  const menu = page.locator('.note-menu')
+  await expect(menu).toBeVisible()
+  await expect(menu).toHaveAttribute('data-presentation', 'popover')
+  await expect(page.getByRole('menuitem', { name: 'Format' })).toBeVisible()
 })
 
 test('a desktop row context menu stays an anchored popover', async ({ page }) => {

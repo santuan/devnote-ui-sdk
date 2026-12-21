@@ -385,17 +385,26 @@ already made (radius scale, motion tokens), so a change extends them instead of 
 - Stacked touch screens also open the closed drawer with a rightward swipe from the left edge:
   `src/lib/edge-swipe.ts` is the pure gesture state machine (`EDGE_SWIPE_ZONE` 24px, `SLOP` 10px,
   `THRESHOLD` 48px) and `notes-app.tsx` wires document-level non-passive touch listeners only while
-  `stacked() && !mobileSidebarOpen()`. Vertical scroll, taps, form fields (`input`/`textarea`/`select`)
-  and horizontal scrollers are never blocked; the note editor is `contenteditable` and fills the
-  canvas, so it is intentionally not ignored and a swipe over an open note works too. Once a rightward
-  horizontal move is recognized, `touchmove` calls
-  `preventDefault()` and release past the threshold opens the drawer. The shell carries
-  `overscroll-behavior-x: none` and the ui-sdk `Drawer` sets `preventEdgeSwipe` (read when the content
-  mounts; it also suppresses taps right at the drawer's edges). Listeners are removed on unmount, when
-  leaving stacked width and when the drawer opens. OS-level edge gestures (iOS Safari back swipe,
-  Android edge navigation) can still be reserved before web content sees them; the web-side mitigations
-  do everything the platform allows. `src/lib/edge-swipe.test.ts`, `src/styles/mobile-swipe.test.ts` and
-  `e2e/mobile-sidebar.spec.ts` guard it.
+  `stacked() && !mobileSidebarOpen()`. It tracks the starting touch id, ignores form fields
+  (`input`/`textarea`/`select`), open popups/overlays (`dialog-content`, `drawer-content`,
+  `menu-content`, `popover-content`) and scrollers only when they can still move left
+  (`scrollLeft != 0`); the note editor is `contenteditable` and fills the canvas, so a swipe over an
+  open note works too even when its content overflows horizontally. A touch starting anywhere on the
+  `notes-toggle` logo skips the narrow edge-zone check (`fromEdgeControl`) so the whole logo belongs
+  to the swipe, while a tap still toggles the drawer. Once a rightward horizontal move is recognized,
+  `touchmove` calls `preventDefault()` and release past the threshold opens the drawer. The shell
+  carries `overscroll-behavior-x: none` and the ui-sdk `Drawer` sets `preventEdgeSwipe` (read when the
+  content mounts; it also suppresses taps right at the drawer's edges). Listeners are removed on
+  unmount, when leaving stacked width and when the drawer opens. OS-level edge gestures (iOS Safari
+  back swipe, Android edge navigation) can still be reserved before web content sees them; the
+  web-side mitigations do everything the platform allows. `src/lib/edge-swipe.test.ts`,
+  `src/styles/mobile-swipe.test.ts` and `e2e/mobile-sidebar.spec.ts` guard it.
+- The note body's Tiptap context menu is a controlled `Menu` opened through `ContextMenuArea` with
+  `presentation="auto"` and `class="note-menu"` (`note-panes.tsx`): desktop keeps the anchored popover,
+  small touch screens get a bottom sheet with `.note-menu[data-presentation='sheet']` safe-area padding.
+  Its `canHold` gate skips `EDGE_SWIPE_ZONE` while stacked so a touch at the left edge starts the
+  drawer gesture rather than a long-press menu; the row/blank-list/logo menus keep their own
+  `ContextMenuArea` controllers.
 - Stacked also renders one pane: `.workspace-layout[data-stacked] .pane:not([data-active])` hides the
   rest while keeping them mounted, and `Pane` geometry paints the active pane full canvas (no column
   share or floating fixed box). Pane/tab drag, resize, minimize and the tab menu's Float item are
@@ -449,10 +458,13 @@ already made (radius scale, motion tokens), so a change extends them instead of 
   collapsed panel takes its icon row away and the command menu is then the only way in — mounted there,
   `settings.open` and `shortcuts.open` open the dialog whether the panel is shown or not. The hidden import
   input sits with it, because the Data & Storage tab clicks it.
-  `src/components/settings-dialog.tsx` holds three tabs
+  `src/components/settings-dialog.tsx` holds three tabs on desktop
   — Workspace (language, the Focus mode toggle, open counts, Close all panes, saved workspaces), Keys (the keymap editor) and
   Data & Storage, which stacks the two sections in one panel: Data (export .zip, import .md/.zip,
-  the last result) above Storage (the durability copy, note count, delete all notes and reset). It
+  the last result) above Storage (the durability copy, note count, delete all notes and reset). In the
+  compact sheet (`compact`, viewport width `<= 640px`), the Keys tab/panel and the Workspace layout
+  Focus toggle are omitted; `openSettings('keys')` falls back to Workspace and the dialog returns to
+  Workspace if the viewport shrinks while Keys is selected. It
   delegates every action; the reset is `resetNotesDatabase()` and it ends in a reload, because the
   running page holds live collections of the file it deleted.
 ## Folders

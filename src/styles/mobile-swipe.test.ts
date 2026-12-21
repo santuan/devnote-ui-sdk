@@ -41,10 +41,20 @@ describe('stacked left-edge swipe', () => {
     expect(app).toContain('if (endEdgeSwipe(state).open) setMobileSidebarOpen(true)')
     expect(app).toContain('edgeSwipeIgnored(event.target)')
     // The note editor is contenteditable and fills the canvas: the swipe must
-    // start over it too, so only form fields and horizontal scrollers opt out.
+    // start over it too, so only form fields and scrollers that can still move
+    // left opt out; a scroller already at its left edge leaves the drawer gesture.
     expect(app).toContain("const EDGE_SWIPE_IGNORED = 'input, textarea, select'")
     expect(app).not.toContain('[contenteditable]')
     expect(app).toContain("overflowX === 'auto' || overflowX === 'scroll'")
+    expect(app).toContain('Math.abs(node.scrollLeft) > 0')
+    expect(app).toContain('edgeSwipeOverlayOpen()')
+  })
+
+  test('swiping from the logo toggle or while a popup is open is handled deliberately', () => {
+    expect(app).toContain("target.closest('[data-testid=\"notes-toggle\"]')")
+    expect(app).toContain('fromEdgeControl: edgeSwipeStartsOnToggle(event.target)')
+    expect(app).toContain("data-slot='menu-content'")
+    expect(app).toContain("data-slot='dialog-content'")
   })
 
   test('the open drawer asks ui-sdk to prevent the iOS edge swipe', () => {

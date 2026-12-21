@@ -302,6 +302,10 @@ body {
   padding-bottom: max(calc(var(--ui-spacing) * 1), env(safe-area-inset-bottom));
 }
 
+.note-menu[data-presentation='sheet'] {
+  padding-bottom: max(calc(var(--ui-spacing) * 1), env(safe-area-inset-bottom));
+}
+
 .panel-tab-actions {
   display: flex;
   align-items: center;
@@ -2720,24 +2724,6 @@ body {
   margin: 0;
   color: var(--warning);
   font-size: 0.75rem;
-}
-
-/* On narrow screens the command name and its keys share the first line and the
-   two buttons sit under them together, instead of wrapping one by one or
-   running past the panel. */
-@media (max-width: 40rem) {
-  .keymap-row {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 0.25rem 0.5rem;
-  }
-
-  .keymap-actions {
-    grid-column: 1 / -1;
-  }
-
-  .keymap-error {
-    grid-column: 1 / -1;
-  }
 }
 
 /* The database did not open: there is nothing behind this to click through to,

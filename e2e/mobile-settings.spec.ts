@@ -24,26 +24,17 @@ test('settings is a bottom sheet with horizontal tabs and scrolling panels', asy
   expect(Math.round(box.y + box.height)).toBeGreaterThanOrEqual(innerHeight - 4)
   await expect(page.locator('[data-slot="tabs"]')).toHaveAttribute('data-orientation', 'horizontal')
 
-  await page.locator('[data-slot="tabs-tab"]').nth(2).tap()
+  // Mobile settings has no desktop-only Keys tab or Focus layout control.
+  await expect(page.locator('[data-slot="tabs-tab"]')).toHaveCount(2)
+  await expect(page.getByRole('tab', { name: 'Keys' })).toHaveCount(0)
+  await expect(page.getByTestId('focus-mode')).toHaveCount(0)
+
+  await page.locator('[data-slot="tabs-tab"]').nth(1).tap()
   for (const testid of ['export', 'import', 'reset-db']) {
     const button = (await page.getByTestId(testid).boundingBox())!
     expect(button.x).toBeGreaterThanOrEqual(box.x - 0.5)
     expect(button.x + button.width).toBeLessThanOrEqual(box.x + box.width + 0.5)
   }
-
-  await page.locator('[data-slot="tabs-tab"]').nth(1).tap()
-  const keymap = page.locator('.keymap-scroll [data-slot="scroll-area-viewport"]')
-  expect(await keymap.evaluate((el) => el.scrollHeight)).toBeGreaterThan(
-    await keymap.evaluate((el) => el.clientHeight),
-  )
-  await page.evaluate(() => {
-    const view = document.querySelector('.keymap-scroll [data-slot="scroll-area-viewport"]')
-    if (view) view.scrollTop = view.scrollHeight
-  })
-  const record = (await page.getByTestId('record-settings.open').boundingBox())!
-  expect(record.x + record.width).toBeLessThanOrEqual(box.x + box.width + 0.5)
-  const reset = (await page.getByTestId('reset-settings.open').boundingBox())!
-  expect(reset.x + reset.width).toBeLessThanOrEqual(box.x + box.width + 0.5)
 
   // Dragging the sheet down dismisses it.
   const client = await page.context().newCDPSession(page)
@@ -66,7 +57,8 @@ test('the Spanish labels wrap and scroll without leaving the narrow sheet', asyn
   await page.addInitScript(() => localStorage.setItem('devnote:locale', 'es'))
   const content = await openSettings(page)
   const box = (await content.boundingBox())!
-  await page.locator('[data-slot="tabs-tab"]').nth(2).tap()
+  await expect(page.getByRole('tab', { name: 'Teclas' })).toHaveCount(0)
+  await page.locator('[data-slot="tabs-tab"]').nth(1).tap()
 
   const reset = page.getByTestId('reset-db')
   await reset.scrollIntoViewIfNeeded()

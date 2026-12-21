@@ -2,9 +2,9 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
 
 // Guards the settings dialog's phone layout: a bottom sheet with its tabs
-// stacked above the panel, scrolling panels, wrapped actions and keymap rows
-// whose buttons stay together. The behavior lives in the sheet and in the
-// stylesheet, so these rules are the evidence.
+// stacked above the panel, scrolling panels, wrapped actions, and the desktop-only
+// Keys tab and Focus layout left out of the compact sheet. The behavior lives
+// in the sheet and in the stylesheet, so these rules are the evidence.
 const css = readFileSync(new URL('./app.css', import.meta.url), 'utf8')
 const dialog = readFileSync(new URL('../components/settings-dialog.tsx', import.meta.url), 'utf8')
 const notesApp = readFileSync(new URL('../components/notes-app.tsx', import.meta.url), 'utf8')
@@ -20,7 +20,8 @@ describe('settings on a phone', () => {
   test('presents as a bottom sheet on small touch screens and stacks its tabs', () => {
     expect(dialog).toMatch(/<Dialog[\s\S]{0,160}presentation="auto"/)
     expect(dialog).toContain("orientation={props.compact ? 'horizontal' : 'vertical'}")
-    expect(notesApp).toContain('compact={viewport().width <= 640}')
+    expect(notesApp).toContain('compact={settingsCompact()}')
+    expect(notesApp).toContain("tab === 'keys' && settingsCompact() ? 'workspace' : tab")
     const sheet = block(".settings-dialog[data-presentation='sheet']")
     expect(sheet).toMatch(/width:\s*100%;/)
     expect(sheet).toContain('--available-height')
@@ -41,11 +42,20 @@ describe('settings on a phone', () => {
     )
   })
 
-  test('keymap rows keep the two buttons together under the name and keys', () => {
-    expect(block('.keymap-actions')).toContain('display: flex')
-    expect(css).toMatch(
-      /@media \(max-width: 40rem\) \{[\s\S]*?\.keymap-actions \{\s*grid-column: 1 \/ -1;/,
+  test('the compact sheet leaves out the Focus layout and the Keys tab', () => {
+    expect(dialog).toMatch(
+      /<Show when=\{!props\.compact\}>\s*<TabsTab value="keys">\{t\('settings\.tab\.keys'\)\}<\/TabsTab>/,
     )
+    expect(dialog).toMatch(
+      /<Show when=\{!props\.compact\}>\s*<TabsPanel value="keys" class="settings-panel">/,
+    )
+    expect(dialog).toMatch(
+      /<Show when=\{!props\.compact\}>\s*<section>\s*<h3>\{t\('settings\.workspaceLayout'\)\}<\/h3>/,
+    )
+    expect(dialog).toContain(
+      "if (compact && tab === 'keys') props.onTabChange('workspace')",
+    )
+    expect(block('.keymap-actions')).toContain('display: flex')
   })
 
   test('the lazy settings chunk answers a slow press before it arrives', () => {

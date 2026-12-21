@@ -264,6 +264,65 @@ test.describe('phone left-edge swipe', () => {
     }
   })
 
+  test('a rightward swipe that starts on the logo toggle opens the drawer', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.getByTestId('empty-pane')).toBeVisible()
+    const toggle = page.getByTestId('notes-toggle')
+    await expect(toggle).toBeVisible()
+    await expect.poll(async () => (await toggle.boundingBox())?.width ?? 0).toBeGreaterThan(0)
+    const box = (await toggle.boundingBox())!
+    // The toggle reaches past the 24px edge zone, so a swipe from its right side
+    // must still belong to the drawer rather than being ignored by the zone.
+    const startX = box.x + box.width - 2
+    expect(startX).toBeGreaterThan(24)
+    await swipeWithDeviceEvents(page, [
+      { x: startX, y: box.y + box.height / 2 },
+      { x: startX + 18, y: box.y + box.height / 2 + 2 },
+      { x: startX + 56, y: box.y + box.height / 2 + 3 },
+      { x: startX + 92, y: box.y + box.height / 2 + 4 },
+    ])
+    await expect(page.locator('[data-slot="drawer-content"]')).toBeVisible()
+    await expect(page.locator('.sidebar')).toBeVisible()
+  })
+
+  test('a horizontal scroller at its left edge does not swallow the drawer swipe', async ({
+    page,
+  }) => {
+    await page.goto('/')
+    await expect(page.locator('.pane-empty')).toBeVisible()
+    await expect(page.locator('.pane-skeleton')).toHaveCount(0)
+    await createNote(page)
+    await expect(page.locator('.ProseMirror')).toBeVisible()
+    // Make the editor surface horizontally scrollable while it rests at scrollLeft
+    // 0: there is no content further left to reveal, so a rightward edge swipe
+    // must still open the drawer instead of being dropped by the scroller guard.
+    await page.evaluate(() => {
+      const prose = document.querySelector('.ProseMirror') as HTMLElement | null
+      if (prose) {
+        prose.style.minWidth = '700px'
+        prose.textContent = 'Wide note content'
+      }
+    })
+    const metrics = await page.evaluate(() => {
+      const surface = document.querySelector('.editor-surface')
+      return surface
+        ? { scrollWidth: surface.scrollWidth, clientWidth: surface.clientWidth, scrollLeft: surface.scrollLeft }
+        : null
+    })
+    expect(metrics).not.toBeNull()
+    expect(metrics!.scrollWidth).toBeGreaterThan(metrics!.clientWidth + 1)
+    expect(metrics!.scrollLeft).toBe(0)
+
+    await swipeWithDeviceEvents(page, [
+      { x: 8, y: 260 },
+      { x: 24, y: 262 },
+      { x: 60, y: 263 },
+      { x: 96, y: 264 },
+    ])
+    await expect(page.locator('[data-slot="drawer-content"]')).toBeVisible()
+    await expect(page.locator('.sidebar')).toBeVisible()
+  })
+
   test('a vertical swipe from the left edge never prevents the scroll or opens the drawer', async ({
     page,
   }) => {

@@ -120,11 +120,12 @@ already made, so a change extends them instead of picking its own.
 
 - **A rightward swipe from the left edge opens the closed stacked drawer.** At stacked touch widths only, a
   document-level non-passive touch listener (`src/lib/edge-swipe.ts` holds the pure state machine) tracks a
-  single touch that starts within `EDGE_SWIPE_ZONE` (`24px`) of the left edge while the drawer is closed.
-  It stays pending through the slop, cancels without `preventDefault()` when vertical travel dominates,
-  leftward travel or a second finger appears, and ignores only form fields and horizontal scrollers —
-  the note editor is `contenteditable` and fills the canvas, so a swipe over an open note must still
-  open the panel.
+  single touch that starts within `EDGE_SWIPE_ZONE` (`24px`) of the left edge while the drawer is closed,
+  or anywhere on the header's logo toggle (`fromEdgeControl`); it tracks that touch's identifier. It stays
+  pending through the slop, cancels without `preventDefault()` when vertical travel dominates, leftward
+  travel or a second finger appears, and ignores form fields, open popups/overlays and scrollers that can
+  still move left (`scrollLeft != 0`) — the note editor is `contenteditable` and fills the canvas, so a
+  swipe over an open note still opens the panel, even when its content overflows horizontally.
   Once a rightward horizontal move is recognized it calls `preventDefault()` on `touchmove` and opens the
   drawer on release after `EDGE_SWIPE_THRESHOLD` (`48px`); a tap at the edge is untouched, so the header
   logo toggle still receives it. The shell sets `overscroll-behavior-x: none` and the ui-sdk `Drawer` sets
@@ -490,10 +491,12 @@ already made, so a change extends them instead of picking its own.
   no sheet class. Because ui-sdk always keeps `MenuContextTrigger` menus as popovers, rows open a
   controlled `Menu` through `ContextMenuArea` (`src/components/context-menu-area.tsx`): right-click/pen
   opens at the pointer, the keyboard context-menu key anchors to the row, and touch long press uses
-  `bindHold`, mirroring ui-sdk's context trigger. The sheet-safe-area rules in `src/styles/app.css`
-  (`.sidebar-menu[data-presentation='sheet']` and `.pane-switcher-menu[data-presentation='sheet']`) add
-  only the phone's bottom safe-area inset; `--available-height`, `--sheet-backdrop` and the sheet's drag
-  `translate` stay ui-sdk's.
+  `bindHold`, mirroring ui-sdk's context trigger. The note body's Tiptap menu uses the same controlled
+  `presentation="auto"` pattern (`class="note-menu"`), with `canHold` skipping the stacked left-edge
+  swipe zone. The sheet-safe-area rules in `src/styles/app.css`
+  (`.sidebar-menu[data-presentation='sheet']` and `.pane-switcher-menu[data-presentation='sheet']`,
+  plus `.note-menu[data-presentation='sheet']`) add only the phone's bottom safe-area inset;
+  `--available-height`, `--sheet-backdrop` and the sheet's drag `translate` stay ui-sdk's.
   Why: row actions should sit under the thumb on a phone instead of in a tiny menu anchored to a
   row that may be at the screen's edge, while a mouse keeps the familiar context-menu position.
   <!-- 2026-12-20: "En el sidebar, que los contextual menu de cada item del listado de notas se abra como bottom." -->
@@ -748,8 +751,12 @@ already made, so a change extends them instead of picking its own.
   Why: a fixed height was already the recorded decision, and the keymap is what now defines the width.
   Data and Storage share one **Data & Storage** tab as two stacked sections — export/import first, then
   durability, note count and the reset — leaving three tabs (Workspace, Keys, Data & Storage) instead of
-  four; the two sections are separated by `.settings-sections`.
+  four; the two sections are separated by `.settings-sections`. On small touch screens the dialog becomes
+  a bottom sheet with horizontal tabs and only Workspace and Data & Storage: the Keys tab and the
+  Workspace layout Focus toggle are desktop-only (`compact`, viewport width `<= 640px`) and a keys request
+  falls back to Workspace.
   <!-- 2026-12-16: "en settings, agrupa data y storage en una sola pestaña" -->
+  <!-- 2026-12-20: "En settings. Workspace layout focus mode no tiene que estar en mobile. Tampoco keys." -->
 
   The Workspace panel opens with the app's language section: a labelled ui-sdk `SegmentedControl`
   listing each language in its own name (`English`, `Español`), above the layout, Panes and Saved

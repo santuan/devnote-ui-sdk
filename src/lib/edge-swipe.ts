@@ -19,13 +19,15 @@ export type EdgeSwipeStart = {
   touchCount: number
   x: number
   y: number
-  /** Inputs, editable text and horizontal scrollers keep their own gestures. */
+  /** Inputs, editable text and scrollers that can go further left keep their own gestures. */
   ignored?: boolean
+  /** The logo toggle sits past the zone on a wider header; its own swipe still belongs to the drawer. */
+  fromEdgeControl?: boolean
 }
 
 export function startEdgeSwipe(input: EdgeSwipeStart): EdgeSwipeState {
   if (!input.enabled || input.ignored || input.touchCount !== 1) return IDLE_EDGE_SWIPE
-  if (input.x < 0 || input.x > EDGE_SWIPE_ZONE) return IDLE_EDGE_SWIPE
+  if (!input.fromEdgeControl && (input.x < 0 || input.x > EDGE_SWIPE_ZONE)) return IDLE_EDGE_SWIPE
   return { phase: 'pending', startX: input.x, startY: input.y }
 }
 

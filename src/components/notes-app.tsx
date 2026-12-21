@@ -220,6 +220,8 @@ function importReadFailure(fileName: string, error: unknown): ImportReport {
 }
 
 const EDGE_SWIPE_IGNORED = 'input, textarea, select'
+const EDGE_SWIPE_OVERLAY =
+  "[data-slot='dialog-content']:not([hidden]), [data-slot='drawer-content']:not([hidden]), [data-slot='menu-content']:not([hidden]), [data-slot='popover-content']:not([hidden])"
 
 function edgeSwipeIgnored(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return false
@@ -228,12 +230,21 @@ function edgeSwipeIgnored(target: EventTarget | null): boolean {
     const overflowX = getComputedStyle(node).overflowX
     if (
       (overflowX === 'auto' || overflowX === 'scroll') &&
-      node.scrollWidth > node.clientWidth + 1
+      node.scrollWidth > node.clientWidth + 1 &&
+      Math.abs(node.scrollLeft) > 0
     ) {
       return true
     }
   }
   return false
+}
+
+function edgeSwipeOverlayOpen(): boolean {
+  return typeof document !== 'undefined' && document.querySelector(EDGE_SWIPE_OVERLAY) !== null
+}
+
+function edgeSwipeStartsOnToggle(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest('[data-testid="notes-toggle"]') !== null
 }
 
 export function Notes(props: NotesProps) {
@@ -501,26 +512,46 @@ export function Notes(props: NotesProps) {
     (active) => {
       if (!active || typeof document === 'undefined') return
       let state: EdgeSwipeState = IDLE_EDGE_SWIPE
+      let trackedTouch: number | null = null
+
+      const touchById = (touches: TouchList, id: number): Touch | null => {
+        for (let index = 0; index < touches.length; index += 1) {
+          const touch = touches[index]
+          if (touch && touch.identifier === id) return touch
+        }
+        return null
+      }
+
+      const reset = () => {
+        state = IDLE_EDGE_SWIPE
+        trackedTouch = null
+      }
 
       const onTouchStart = (event: TouchEvent) => {
         const touch = event.touches[0]
         if (!touch || event.touches.length !== 1) {
-          state = IDLE_EDGE_SWIPE
+          reset()
           return
         }
+        trackedTouch = touch.identifier
         state = startEdgeSwipe({
           enabled: true,
           touchCount: event.touches.length,
           x: touch.clientX,
           y: touch.clientY,
-          ignored: edgeSwipeIgnored(event.target),
+          ignored: edgeSwipeIgnored(event.target) || edgeSwipeOverlayOpen(),
+          fromEdgeControl: edgeSwipeStartsOnToggle(event.target),
         })
       }
 
       const onTouchMove = (event: TouchEvent) => {
-        const touch = event.touches[0]
+        if (trackedTouch === null) {
+          reset()
+          return
+        }
+        const touch = touchById(event.touches, trackedTouch)
         if (!touch) {
-          state = IDLE_EDGE_SWIPE
+          reset()
           return
         }
         const result = moveEdgeSwipe(state, {
@@ -534,17 +565,20 @@ export function Notes(props: NotesProps) {
 
       const onTouchEnd = (event: TouchEvent) => {
         const wasHorizontal = state.phase === 'horizontal'
-        if (event.touches.length === 0) {
+        const stillDown =
+          trackedTouch === null ? event.touches.length > 0 : touchById(event.touches, trackedTouch) !== null
+        if (!stillDown) {
           if (endEdgeSwipe(state).open) setMobileSidebarOpen(true)
-          state = IDLE_EDGE_SWIPE
+          reset()
         } else {
           state = { phase: 'cancelled' }
+          trackedTouch = null
         }
         if (wasHorizontal && event.cancelable) event.preventDefault()
       }
 
       const onTouchCancel = () => {
-        state = IDLE_EDGE_SWIPE
+        reset()
       }
 
       document.addEventListener('touchstart', onTouchStart, { passive: false, capture: true })
@@ -1171,8 +1205,10 @@ export function Notes(props: NotesProps) {
     setFindOpen(true)
   }
 
+  const settingsCompact = () => viewport().width <= 640
+
   function openSettings(tab: string) {
-    setSettingsTab(tab)
+    setSettingsTab(tab === 'keys' && settingsCompact() ? 'workspace' : tab)
     showSettings()
   }
 
@@ -2072,7 +2108,7 @@ export function Notes(props: NotesProps) {
             onImport={requestImport}
             onPrefetchExport={prefetchExport}
             onPrefetchImport={prefetchImport}
-            compact={viewport().width <= 640}
+            compact={settingsCompact()}
           />
         </Loading>
       </Show>

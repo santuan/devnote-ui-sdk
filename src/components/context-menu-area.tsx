@@ -6,6 +6,8 @@ import { onCleanup } from 'solid-js'
 type ContextMenuAreaProps = {
   controller: MenuController
   disabled?: boolean
+  /** Extra touch-long-press gate, e.g. reserving the stacked left edge for the drawer swipe. */
+  canHold?: (event: PointerEvent) => boolean
   class?: string
   testid?: string
   'data-testid'?: string
@@ -48,7 +50,8 @@ export function ContextMenuArea(props: ContextMenuAreaProps): JSX.Element {
     stopHold = bindHold(element, {
       keys: [],
       disabled: () => !!props.disabled,
-      onPress: ({ input }) => input === 'touch',
+      onPress: ({ input, event }) =>
+        input === 'touch' && (props.canHold?.(event as PointerEvent) ?? true),
       onHold: ({ event }) => {
         const pointer = event as PointerEvent
         void props.controller.open({

@@ -25,7 +25,9 @@ import {
   untrack,
 } from 'solid-js'
 import { BindingHint } from '~/components/binding-keys'
+import { ContextMenuArea } from '~/components/context-menu-area'
 import { Icon } from '~/components/icon'
+import { EDGE_SWIPE_ZONE } from '~/lib/edge-swipe'
 import { Splitter } from '~/components/splitter'
 import { VaultMediaView } from '~/components/vault-media-view'
 import { t, type MessageKey } from '~/lib/i18n'
@@ -537,6 +539,9 @@ function Pane(props: PaneProps) {
     ownedWrite: true,
   })
   const [tabNameDraft, setTabNameDraft] = createSignal('', { ownedWrite: true })
+  // The note body's menu is controlled so it can present as a sheet on small
+  // touch screens; ui-sdk always keeps MenuContextTrigger menus as popovers.
+  const noteMenu = createMenuController()
   // The stacked pane switcher opens its own controlled menu so the button stays
   // an ordinary icon control and the menu presents as a sheet on mobile, with a
   // pointer as well as by touch.
@@ -1609,11 +1614,18 @@ function Pane(props: PaneProps) {
         }
       >
         <Menu
+          controller={noteMenu}
           items={noteMenuItems()}
           itemShortcuts={false}
+          presentation="auto"
           onAction={(value) => runNoteMenuAction(activeEditor(), value)}
         >
-          <MenuContextTrigger class="pane-panels" data-testid="note-context">
+          <ContextMenuArea
+            controller={noteMenu}
+            class="pane-panels"
+            data-testid="note-context"
+            canHold={(event) => !(props.stacked() && event.clientX <= EDGE_SWIPE_ZONE)}
+          >
             <For each={notes()}>
               {(id) => (
                 <div
@@ -1645,12 +1657,15 @@ function Pane(props: PaneProps) {
                 </div>
               )}
             </For>
-          </MenuContextTrigger>
+          </ContextMenuArea>
           {/* An action that focuses the editor would lose that focus when the
               menu closes and returns it to the trigger, so the close hands it
               back to the note under the pointer instead. A media tab has no
               formatting menu to offer. */}
-          <MenuContent finalFocus={() => activeFile() === null ? activeEditor()?.view.dom : undefined}>
+          <MenuContent
+            class="note-menu"
+            finalFocus={() => activeFile() === null ? activeEditor()?.view.dom : undefined}
+          >
             <MenuItems items={noteMenuItems()} />
           </MenuContent>
         </Menu>

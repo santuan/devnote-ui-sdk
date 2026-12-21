@@ -30,7 +30,7 @@ import {
 } from '@ui-sdk/solid/segmented-control'
 import { Tabs, TabsList, TabsPanel, TabsTab } from '@ui-sdk/solid/tabs'
 import { Toggle } from '@ui-sdk/solid/toggle'
-import { createSignal, For, Show } from 'solid-js'
+import { createEffect, createSignal, For, Show } from 'solid-js'
 import { KeymapSettings } from '~/components/keymap-settings'
 import {
   LOCALE_LABELS,
@@ -106,6 +106,15 @@ export function SettingsDialog(props: SettingsDialogProps) {
     ownedWrite: true,
   })
 
+  // The Keys tab and Focus layout are desktop-only settings; if the viewport
+  // shrinks while Keys is selected, come back to a tab the compact sheet has.
+  createEffect(
+    () => [props.compact, props.tab] as const,
+    ([compact, tab]) => {
+      if (compact && tab === 'keys') props.onTabChange('workspace')
+    },
+  )
+
   /**
    * The reset ends with a reload, because the running app holds live collections
    * of the file that was just deleted. A failure keeps the dialog open and is
@@ -142,7 +151,9 @@ export function SettingsDialog(props: SettingsDialogProps) {
         >
           <TabsList aria-label={t('settings.sectionsAria')}>
             <TabsTab value="workspace">{t('settings.tab.workspace')}</TabsTab>
-            <TabsTab value="keys">{t('settings.tab.keys')}</TabsTab>
+            <Show when={!props.compact}>
+              <TabsTab value="keys">{t('settings.tab.keys')}</TabsTab>
+            </Show>
             <TabsTab value="data">{t('settings.tab.data')}</TabsTab>
           </TabsList>
 
@@ -169,19 +180,23 @@ export function SettingsDialog(props: SettingsDialogProps) {
                         </For>
                       </SegmentedControl>
                     </section>
-                    <section>
-                      <h3>{t('settings.workspaceLayout')}</h3>
-                      {/* The only workspace mode is Focus; the control reports the press and
-                          the app owns it, so a reload paints the same geometry from the hint. */}
-                      <Toggle
-                        class="settings-layout"
-                        data-testid="focus-mode"
-                        pressed={props.layout === 'focus'}
-                        onPressedChange={(pressed) => props.onLayoutChange(pressed ? 'focus' : 'left')}
-                      >
-                        {t('settings.focusMode')}
-                      </Toggle>
-                    </section>
+                    <Show when={!props.compact}>
+                      <section>
+                        <h3>{t('settings.workspaceLayout')}</h3>
+                        {/* The only workspace mode is Focus; the control reports the press and
+                            the app owns it, so a reload paints the same geometry from the hint. */}
+                        <Toggle
+                          class="settings-layout"
+                          data-testid="focus-mode"
+                          pressed={props.layout === 'focus'}
+                          onPressedChange={(pressed) =>
+                            props.onLayoutChange(pressed ? 'focus' : 'left')
+                          }
+                        >
+                          {t('settings.focusMode')}
+                        </Toggle>
+                      </section>
+                    </Show>
                     <section>
                       <h3>{t('settings.panes')}</h3>
                       <p class="hint">
@@ -205,9 +220,11 @@ export function SettingsDialog(props: SettingsDialogProps) {
             </ScrollArea>
           </TabsPanel>
 
-          <TabsPanel value="keys" class="settings-panel">
-            <KeymapSettings keymap={props.keymap} />
-          </TabsPanel>
+          <Show when={!props.compact}>
+            <TabsPanel value="keys" class="settings-panel">
+              <KeymapSettings keymap={props.keymap} />
+            </TabsPanel>
+          </Show>
 
           <TabsPanel value="data" class="settings-panel">
             <ScrollArea class="settings-scroll" type="auto">
