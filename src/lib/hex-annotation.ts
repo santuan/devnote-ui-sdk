@@ -20,7 +20,8 @@ export type HexAnnotation = {
 }
 
 const HEADER =
-  /^\[hex-annotate\s+(\d+:\d+(?::\d+)?)\s+·\s+(.+?)\s+“(.+?)”\s+·\s+(.+?)\]$/u
+  /^\[hex-annotate\s+(\d+:\d+(?::\d+)?)\s+·\s+(.+?)\s+·\s+(.+?)\]$/u
+const TARGET_WITH_TITLE = /^(.+?)\s+“(.+)”$/u
 const META_LINE = /^Open contact-sheet\.webp and frames\/ in that folder/i
 
 function cleanLine(line: string): string {
@@ -41,7 +42,11 @@ export function parseHexAnnotation(text: string): HexAnnotation | null {
   if (first === -1) return null
   const header = HEADER.exec(lines[first]!.trim())
   if (!header) return null
-  const bundlePath = header[4]!.trim().replace(/[\\/]+$/, '')
+  const target = header[2]!.trim()
+  const titled = TARGET_WITH_TITLE.exec(target)
+  const app = (titled ? titled[1]! : target).trim()
+  const windowTitle = titled ? titled[2]!.trim() : ''
+  const bundlePath = header[3]!.trim().replace(/[\\/]+$/, '')
   if (!bundlePath.toLowerCase().endsWith('.hexannotation')) return null
 
   let croppedTo: string | null = null
@@ -68,8 +73,8 @@ export function parseHexAnnotation(text: string): HexAnnotation | null {
   }
   return {
     duration: header[1]!,
-    app: header[2]!.trim(),
-    windowTitle: header[3]!.trim(),
+    app,
+    windowTitle,
     bundlePath,
     croppedTo,
     items,
@@ -91,9 +96,13 @@ export function hexAnnotationContent(
   annotation: HexAnnotation,
   imagePath: string | null,
 ): JSONContent[] {
+  const title =
+    annotation.windowTitle && annotation.windowTitle !== annotation.app
+      ? `${annotation.app} · “${annotation.windowTitle}”`
+      : annotation.app
   const heading: JSONContent[] = [
     text(`Hex annotation · ${annotation.duration}`, true),
-    text(` — ${annotation.app} · “${annotation.windowTitle}”`),
+    text(` — ${title}`),
   ]
   const nodes: JSONContent[] = [{ type: 'paragraph', content: heading }]
   if (imagePath) {
