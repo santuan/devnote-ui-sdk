@@ -340,7 +340,7 @@ describe('workspace layouts', () => {
   test('the stacked notes panel opens offcanvas from a transient state', () => {
     expect(notesApp).toContain("from '@ui-sdk/solid/drawer'")
     expect(notesApp).toMatch(
-      /<Drawer\s+open=\{mobileSidebarOpen\(\)\}\s+onOpenChange=\{setMobileSidebarOpen\}\s+side="start"\s+preventEdgeSwipe\s*>/,
+      /<Drawer\s+open=\{mobileSidebarOpen\(\)\}\s+onOpenChange=\{setMobileSidebarOpen\}\s+side="start"\s*>/,
     )
     expect(notesApp).toContain('<DrawerBackdrop />')
     expect(notesApp).toContain('<DrawerContent class="sidebar-drawer">')
@@ -348,6 +348,9 @@ describe('workspace layouts', () => {
       "<DrawerTitle class=\"visually-hidden\">{t('app.notesSidebar')}</DrawerTitle>",
     )
     expect(notesApp).toContain('const [mobileSidebarOpen, setMobileSidebarOpen] = createSignal(false')
+    expect(notesApp).not.toContain('edge-swipe')
+    expect(notesApp).not.toMatch(/addEventListener\('touchstart'/)
+    expect(notesApp).not.toContain('preventEdgeSwipe')
     expect(notesApp).toMatch(
       /const sidebarVisible = \(\) =>[\s\S]{0,80}stacked\(\)[\s\S]{0,80}mobileSidebarOpen\(\)[\s\S]{0,80}!collapsed\(\)/,
     )

@@ -59,13 +59,6 @@ import { StoreAlert } from '~/components/store-alert'
 import { Splitter } from '~/components/splitter'
 import { VaultImageImport } from '~/components/vault-image-import'
 import { VaultInsertDialog } from '~/components/vault-insert-dialog'
-import {
-  endEdgeSwipe,
-  IDLE_EDGE_SWIPE,
-  moveEdgeSwipe,
-  startEdgeSwipe,
-  type EdgeSwipeState,
-} from '~/lib/edge-swipe'
 import { emptyDocument } from '~/lib/empty-document'
 import {
   createFolder,
@@ -217,34 +210,6 @@ function statusMeaningOf(status: string): string {
 function importReadFailure(fileName: string, error: unknown): ImportReport {
   const reason = error instanceof Error ? error.message : String(error)
   return { kind: 'read-failed', fileName, reason, tone: 'alert' }
-}
-
-const EDGE_SWIPE_IGNORED = 'input, textarea, select'
-const EDGE_SWIPE_OVERLAY =
-  "[data-slot='dialog-content']:not([hidden]), [data-slot='drawer-content']:not([hidden]), [data-slot='menu-content']:not([hidden]), [data-slot='popover-content']:not([hidden])"
-
-function edgeSwipeIgnored(target: EventTarget | null): boolean {
-  if (!(target instanceof Element)) return false
-  if (target.closest(EDGE_SWIPE_IGNORED)) return true
-  for (let node: Element | null = target; node; node = node.parentElement) {
-    const overflowX = getComputedStyle(node).overflowX
-    if (
-      (overflowX === 'auto' || overflowX === 'scroll') &&
-      node.scrollWidth > node.clientWidth + 1 &&
-      Math.abs(node.scrollLeft) > 0
-    ) {
-      return true
-    }
-  }
-  return false
-}
-
-function edgeSwipeOverlayOpen(): boolean {
-  return typeof document !== 'undefined' && document.querySelector(EDGE_SWIPE_OVERLAY) !== null
-}
-
-function edgeSwipeStartsOnToggle(target: EventTarget | null): boolean {
-  return target instanceof Element && target.closest('[data-testid="notes-toggle"]') !== null
 }
 
 export function Notes(props: NotesProps) {
@@ -500,97 +465,6 @@ export function Notes(props: NotesProps) {
     () => stacked(),
     () => {
       setMobileSidebarOpen(false)
-    },
-  )
-
-  // A rightward swipe from the left edge opens the closed stacked drawer. The
-  // listener is document-level and non-passive so it can stop the browser's
-  // own swipe/back/scroll once a horizontal rightward move is recognized,
-  // without an overlay stealing presses at the edge.
-  createEffect(
-    () => stacked() && !mobileSidebarOpen(),
-    (active) => {
-      if (!active || typeof document === 'undefined') return
-      let state: EdgeSwipeState = IDLE_EDGE_SWIPE
-      let trackedTouch: number | null = null
-
-      const touchById = (touches: TouchList, id: number): Touch | null => {
-        for (let index = 0; index < touches.length; index += 1) {
-          const touch = touches[index]
-          if (touch && touch.identifier === id) return touch
-        }
-        return null
-      }
-
-      const reset = () => {
-        state = IDLE_EDGE_SWIPE
-        trackedTouch = null
-      }
-
-      const onTouchStart = (event: TouchEvent) => {
-        const touch = event.touches[0]
-        if (!touch || event.touches.length !== 1) {
-          reset()
-          return
-        }
-        trackedTouch = touch.identifier
-        state = startEdgeSwipe({
-          enabled: true,
-          touchCount: event.touches.length,
-          x: touch.clientX,
-          y: touch.clientY,
-          ignored: edgeSwipeIgnored(event.target) || edgeSwipeOverlayOpen(),
-          fromEdgeControl: edgeSwipeStartsOnToggle(event.target),
-        })
-      }
-
-      const onTouchMove = (event: TouchEvent) => {
-        if (trackedTouch === null) {
-          reset()
-          return
-        }
-        const touch = touchById(event.touches, trackedTouch)
-        if (!touch) {
-          reset()
-          return
-        }
-        const result = moveEdgeSwipe(state, {
-          touchCount: event.touches.length,
-          x: touch.clientX,
-          y: touch.clientY,
-        })
-        state = result.state
-        if (result.preventDefault && event.cancelable) event.preventDefault()
-      }
-
-      const onTouchEnd = (event: TouchEvent) => {
-        const wasHorizontal = state.phase === 'horizontal'
-        const stillDown =
-          trackedTouch === null ? event.touches.length > 0 : touchById(event.touches, trackedTouch) !== null
-        if (!stillDown) {
-          if (endEdgeSwipe(state).open) setMobileSidebarOpen(true)
-          reset()
-        } else {
-          state = { phase: 'cancelled' }
-          trackedTouch = null
-        }
-        if (wasHorizontal && event.cancelable) event.preventDefault()
-      }
-
-      const onTouchCancel = () => {
-        reset()
-      }
-
-      document.addEventListener('touchstart', onTouchStart, { passive: false, capture: true })
-      document.addEventListener('touchmove', onTouchMove, { passive: false, capture: true })
-      document.addEventListener('touchend', onTouchEnd, { passive: false, capture: true })
-      document.addEventListener('touchcancel', onTouchCancel, { passive: false, capture: true })
-      return () => {
-        document.removeEventListener('touchstart', onTouchStart, true)
-        document.removeEventListener('touchmove', onTouchMove, true)
-        document.removeEventListener('touchend', onTouchEnd, true)
-        document.removeEventListener('touchcancel', onTouchCancel, true)
-      }
     },
   )
 
@@ -2069,12 +1943,7 @@ export function Notes(props: NotesProps) {
         </>
       </Show>
       <Show when={stacked()}>
-        <Drawer
-          open={mobileSidebarOpen()}
-          onOpenChange={setMobileSidebarOpen}
-          side="start"
-          preventEdgeSwipe
-        >
+        <Drawer open={mobileSidebarOpen()} onOpenChange={setMobileSidebarOpen} side="start">
           <DrawerBackdrop />
           <DrawerContent class="sidebar-drawer">
             <DrawerTitle class="visually-hidden">{t('app.notesSidebar')}</DrawerTitle>
@@ -2162,6 +2031,7 @@ export function Notes(props: NotesProps) {
           focus={() => layout() === 'focus'}
           focusWidth={focusWidth}
           onFocusWidth={chooseFocusWidth}
+          onExitFocus={() => chooseLayout('left')}
           preset={keymap.preset}
           panelToggle={
             ((!stacked() && collapsed() && layout() !== 'focus') ||

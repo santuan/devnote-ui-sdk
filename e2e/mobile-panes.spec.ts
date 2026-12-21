@@ -2,14 +2,14 @@ import { expect, test } from '@playwright/test'
 import { createNote } from './notes'
 
 // At stacked width only the active pane paints, as the whole canvas. A pane
-// switcher in the active header opens a bottom-sheet menu on a phone and
+// switcher in the active header opens an anchored menu on a phone and
 // activates the chosen pane; a desktop window keeps its columns and never
 // shows the switcher.
 
 test.describe('phone one-pane workspace', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 
-  test('only the active pane paints and the header switcher switches panes through a sheet', async ({
+  test('only the active pane paints and the header switcher switches panes through an anchored menu', async ({
     page,
   }) => {
     await page.goto('/')
@@ -52,11 +52,13 @@ test.describe('phone one-pane workspace', () => {
 
     const menu = page.locator('.pane-switcher-menu')
     await expect(menu).toBeVisible()
-    await expect(menu).toHaveAttribute('data-presentation', 'sheet')
-    const items = menu.getByRole('menuitem')
+    await expect(menu).toHaveAttribute('data-presentation', 'popover')
+    const items = menu.getByRole('menuitemradio')
     await expect(items).toHaveCount(2)
     await expect(items.nth(0)).toHaveText('Pane 1: Empty panel')
     await expect(items.nth(1)).toHaveText('Pane 2: Untitled')
+    await expect(items.nth(0)).toHaveAttribute('aria-checked', 'false')
+    await expect(items.nth(1)).toHaveAttribute('aria-checked', 'true')
     await items.nth(0).tap()
 
     await expect(page.locator('.pane:visible')).toHaveCount(1)
@@ -108,7 +110,7 @@ test.describe('phone one-pane workspace', () => {
     const switcherBox = (await switcher.boundingBox())!
     expect(switcherBox.x + switcherBox.width).toBeLessThanOrEqual(exitBox.x - 3)
     await switcher.tap()
-    await expect(page.locator('.pane-switcher-menu')).toHaveAttribute('data-presentation', 'sheet')
+    await expect(page.locator('.pane-switcher-menu')).toHaveAttribute('data-presentation', 'popover')
   })
 
   test('the closed drawer keeps the single logo toggle in the active pane header after a note opens in a new pane', async ({
@@ -140,7 +142,7 @@ test.describe('phone one-pane workspace', () => {
   })
 })
 
-test('a narrow window with a mouse also presents the pane switcher as a sheet', async ({ page }) => {
+test('a narrow window with a mouse also opens the pane switcher as an anchored popover', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')
   await expect(page.locator('.pane-empty')).toBeVisible()
@@ -154,7 +156,7 @@ test('a narrow window with a mouse also presents the pane switcher as a sheet', 
   await switcher.click()
   const menu = page.locator('.pane-switcher-menu')
   await expect(menu).toBeVisible()
-  await expect(menu).toHaveAttribute('data-presentation', 'sheet')
+  await expect(menu).toHaveAttribute('data-presentation', 'popover')
 })
 
 test('a desktop window keeps its columns and shows no pane switcher', async ({ page }) => {

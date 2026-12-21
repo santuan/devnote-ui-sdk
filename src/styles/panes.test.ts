@@ -423,18 +423,22 @@ describe('the stacked pane switcher', () => {
     expect(switcher).toBeLessThan(minimize)
   })
 
-  test('the switcher menu presents as a sheet, lists visual panes and activates the choice', () => {
+  test('the switcher menu is an anchored popover radio group that marks the active pane', () => {
     expect(panes).toContain('createMenuController()')
-    expect(panes).toMatch(/<Menu[\s\S]{0,200}presentation="sheet"/)
+    expect(panes).not.toMatch(/controller=\{switcherMenu\}[\s\S]{0,120}presentation="sheet"/)
     expect(panes).toContain('class="pane-switcher-menu"')
     expect(panes).toContain("aria-label={t('pane.switch')}")
+    expect(panes).toContain('<MenuRadioGroup')
+    expect(panes).toContain('value={props.workspace.current()?.activePaneId')
     expect(panes).toContain('props.workspace.activate(paneId)')
+    expect(panes).toContain('<MenuRadioItem value={entry.id} closeOnSelect>')
+    expect(panes).toContain('<MenuItemIndicator />')
     expect(panes).toContain("t('pane.switchItem'")
     expect(panes).toContain('workspace.columns.flatMap')
     expect(panes).toContain("candidate.placement.kind === 'floating'")
   })
 
-  test('the switcher is a quiet square with gated hover and a safe-area sheet', () => {
+  test('the switcher is a quiet square with gated hover and no sheet presentation', () => {
     const control = /(^|\n)\.pane-switcher \{([\s\S]*?)\n\}/.exec(css)!
     expect(control).not.toBeNull()
     expect(control[2]).toContain('width: 2rem')
@@ -446,9 +450,7 @@ describe('the stacked pane switcher', () => {
       '@media (hover: hover) and (pointer: fine) {\n  .pane-switcher:hover {\n    color: var(--ink);\n  }\n}',
     )
     expect(css).toMatch(/\.pane-switcher:focus-visible \{[^}]*outline:/)
-    expect(css).toMatch(
-      /\.pane-switcher-menu\[data-presentation='sheet'\] \{[^}]*safe-area-inset-bottom/,
-    )
+    expect(css).not.toContain(".pane-switcher-menu[data-presentation='sheet']")
     expect(css).not.toMatch(/\.pane-switcher-menu[^{]*\{[^}]*translate/)
   })
 

@@ -81,12 +81,18 @@ already made (radius scale, motion tokens), so a change extends them instead of 
   file name's basename; the header (`src/components/code-block-view.tsx`) prints it with the extension
   from `CODE_LANGUAGES` (`languageExtension`, `txt` fallback), so `main` + `.ts` reads `main.ts` and no
   basename reads `snippet.txt`. The field commits on blur/Enter from a local draft, never per keystroke.
-  The language control at the end is a ui-sdk `Combobox` the user types into: focusing it takes the
-  whole label, typing filters the list, `autoHighlight` lets Enter choose the first match, and a press
-  on the field opens the list the way a selector's trigger did. Choosing one writes the node's
-  `language` and refocuses the editor. The header's copy
-  control writes the block's exact text with `navigator.clipboard.writeText`, marks its wrapper with
-  `data-copied` for a short confirmation, and returns the focus to the editor.
+  The language control at the end is a ui-sdk `Combobox`: a `ComboboxTrigger` showing the current
+  language (`ComboboxValue`, with the label and a chevron) opens a popover containing a
+  `ComboboxInput` search above a scrolling `ComboboxList`; on small touch screens
+  `presentation="auto"` turns it into a bounded bottom sheet (`min(24rem, 70dvh)`) with the input in
+  its header. It sets `modal={false}` because an inert page tears down the ProseMirror node view and
+  closes the picker, and renders its content into `document.body` so the popup DOM stays out of the
+  editor. The query is controlled and cleared on open, `autoHighlight` lets Enter choose the first
+  match, each item has its label and a checked `ComboboxItemIndicator`, and the desktop list is
+  capped at `18rem` so it scrolls instead of filling the window. Choosing one writes the node's
+  `language` and refocuses the editor; closing without choosing returns focus to the trigger. The
+  header's copy control writes the block's exact text with `navigator.clipboard.writeText`, marks its
+  wrapper with `data-copied` for a short confirmation, and returns the focus to the editor.
   The Markdown fence's info string carries the name as ```` ```ts title="main.ts" ```` (the value is
   percent-encoded for quotes, backslashes and control characters); a fence without `title=` parses as
   before. `parseMarkdown`/`renderMarkdown` on `CodeBlockNode` are the hook, never a second pipeline.
@@ -382,38 +388,23 @@ already made (radius scale, motion tokens), so a change extends them instead of 
   Settings/Search, saved-workspace switch) close it, and crossing the breakpoint closes it; the startup
   shell and `STARTUP_HINT_SCRIPT` paint the same full-canvas stacked geometry with the header toggle.
   Desktop keeps the resizable column and its persisted `collapsed` preference unchanged.
-- Stacked touch screens also open the closed drawer with a rightward swipe from the left edge:
-  `src/lib/edge-swipe.ts` is the pure gesture state machine (`EDGE_SWIPE_ZONE` 24px, `SLOP` 10px,
-  `THRESHOLD` 48px) and `notes-app.tsx` wires document-level non-passive touch listeners only while
-  `stacked() && !mobileSidebarOpen()`. It tracks the starting touch id, ignores form fields
-  (`input`/`textarea`/`select`), open popups/overlays (`dialog-content`, `drawer-content`,
-  `menu-content`, `popover-content`) and scrollers only when they can still move left
-  (`scrollLeft != 0`); the note editor is `contenteditable` and fills the canvas, so a swipe over an
-  open note works too even when its content overflows horizontally. A touch starting anywhere on the
-  `notes-toggle` logo skips the narrow edge-zone check (`fromEdgeControl`) so the whole logo belongs
-  to the swipe, while a tap still toggles the drawer. Once a rightward horizontal move is recognized,
-  `touchmove` calls `preventDefault()` and release past the threshold opens the drawer. The shell
-  carries `overscroll-behavior-x: none` and the ui-sdk `Drawer` sets `preventEdgeSwipe` (read when the
-  content mounts; it also suppresses taps right at the drawer's edges). Listeners are removed on
-  unmount, when leaving stacked width and when the drawer opens. OS-level edge gestures (iOS Safari
-  back swipe, Android edge navigation) can still be reserved before web content sees them; the
-  web-side mitigations do everything the platform allows. `src/lib/edge-swipe.test.ts`,
-  `src/styles/mobile-swipe.test.ts` and `e2e/mobile-sidebar.spec.ts` guard it.
+- Stacked touch screens open the drawer only from the `notes-toggle` control; there is no edge-swipe
+  opener. `e2e/mobile-sidebar.spec.ts` keeps the toggle open/close paths, and the drawer no longer sets
+  `preventEdgeSwipe` or changes the shell's overscroll behaviour.
 - The note body's Tiptap context menu is a controlled `Menu` opened through `ContextMenuArea` with
   `presentation="auto"` and `class="note-menu"` (`note-panes.tsx`): desktop keeps the anchored popover,
   small touch screens get a bottom sheet with `.note-menu[data-presentation='sheet']` safe-area padding.
-  Its `canHold` gate skips `EDGE_SWIPE_ZONE` while stacked so a touch at the left edge starts the
-  drawer gesture rather than a long-press menu; the row/blank-list/logo menus keep their own
-  `ContextMenuArea` controllers.
+  The row/blank-list/logo menus keep their own `ContextMenuArea` controllers.
 - Stacked also renders one pane: `.workspace-layout[data-stacked] .pane:not([data-active])` hides the
   rest while keeping them mounted, and `Pane` geometry paints the active pane full canvas (no column
   share or floating fixed box). Pane/tab drag, resize, minimize and the tab menu's Float item are
   disabled while stacked; a floating placement paints as a normal full-height pane and returns to its
   saved geometry when wide. When there is more than one pane, the active header shows the quiet
-  2rem `workspaces` pane switcher (`data-testid="pane-switcher"`), whose `presentation="sheet"` menu
-  lists panes in visual order (docked columns then floating) as `Pane {index}: {title}` (or
-  `t('pane.empty')`) and calls `workspace.activate` for the chosen pane; its safe-area sheet rule is
-  `.pane-switcher-menu[data-presentation='sheet']`.
+  2rem `workspaces` pane switcher (`data-testid="pane-switcher"`), whose default anchored popover menu
+  is a `MenuRadioGroup` listing panes in visual order (docked columns then floating) as
+  `Pane {index}: {title}` (or `t('pane.empty')`), checks the active pane's radio item with
+  `MenuItemIndicator` (the checked choice closes the menu) and calls `workspace.activate` for the
+  chosen pane.
 - The notes panel's chrome is two rows. The top row starts with the square Devnote logo toggle and
   ends with Settings and the panel's close on the right; the list row below holds the list controls —
   its two views All notes and Pinned, the note-search action and the saved-workspaces selector — with the status line pushed to its right end

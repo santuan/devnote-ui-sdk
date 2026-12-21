@@ -95,9 +95,6 @@ body {
   height: 100vh;
   height: 100dvh;
   overflow: hidden;
-  /* A horizontal edge swipe belongs to the stacked drawer, not the browser's
-     history swipe; local scrollers keep their own horizontal overflow. */
-  overscroll-behavior-x: none;
 }
 
 /* Focus mode keeps the same shell grid with the notes panel on the left; its
@@ -1561,13 +1558,6 @@ body {
   outline-offset: 1px;
 }
 
-/* The switcher menu presents as a bottom sheet on small touch screens; the
-   sheet keeps room for the phone's bottom gesture area. ui-sdk owns the sheet's
-   translation, --available-height and backdrop. */
-.pane-switcher-menu[data-presentation='sheet'] {
-  padding-bottom: max(calc(var(--ui-spacing) * 1), env(safe-area-inset-bottom));
-}
-
 /* Every open tab keeps its editor mounted. An inactive one stays laid out but
    invisible, so coming back restores its undo history, cursor and scroll. */
 .pane-panels {
@@ -1910,11 +1900,46 @@ body {
   gap: 0.25rem;
 }
 
-/* The language control is a typeable combobox, and a primitive input asks for the
-   full width of its row: the actions give it a measure of its own so the file
-   name keeps the header's free width and the control keeps its place at the end. */
+/* The language control is a trigger that opens a search popover; the actions
+   give it a measure of its own so the file name keeps the header's free width
+   and the control keeps its place at the end. */
 .code-block-language {
-  width: 7.5rem;
+  max-width: 10rem;
+  min-width: 0;
+}
+
+.code-block-language-trigger {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.code-block-language-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The search sits inside the popover above the scrolling list, and the list is
+   capped instead of stretching to the bottom of the window. */
+.code-block-language-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  max-height: min(18rem, var(--available-height));
+  overflow: hidden;
+}
+
+.code-block-language-list {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.code-block-language-menu[data-presentation='sheet'] {
+  width: 100%;
+  height: min(24rem, 70dvh, var(--available-height, 100dvh));
+  max-height: none;
+  padding-bottom: max(calc(var(--ui-spacing) * 1), env(safe-area-inset-bottom));
 }
 
 .code-block-copy {

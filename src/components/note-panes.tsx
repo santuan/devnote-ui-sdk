@@ -8,7 +8,10 @@ import {
   MenuContent,
   MenuContextTrigger,
   MenuItem,
+  MenuItemIndicator,
   MenuItems,
+  MenuRadioGroup,
+  MenuRadioItem,
   MenuSeparator,
 } from '@ui-sdk/solid/menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@ui-sdk/solid/tooltip'
@@ -27,7 +30,6 @@ import {
 import { BindingHint } from '~/components/binding-keys'
 import { ContextMenuArea } from '~/components/context-menu-area'
 import { Icon } from '~/components/icon'
-import { EDGE_SWIPE_ZONE } from '~/lib/edge-swipe'
 import { Splitter } from '~/components/splitter'
 import { VaultMediaView } from '~/components/vault-media-view'
 import { t, type MessageKey } from '~/lib/i18n'
@@ -97,6 +99,8 @@ type NotePanesProps = {
   focus: () => boolean
   focusWidth: () => number
   onFocusWidth: (width: number) => void
+  /** Leaves Focus mode so a dropped floating panel lands in the base shell. */
+  onExitFocus: () => void
   /** The panel's reopen control, shown only on the main pane while collapsed. */
   panelToggle?: JSX.Element
   /** The live keymap, so an empty pane's buttons show the keys they answer to. */
@@ -441,6 +445,7 @@ export function NotePanes(props: NotePanesProps) {
             focusLayout={props.focus}
             focusMode={focusMode}
             focusWidth={focusPaneWidth}
+            onExitFocus={props.onExitFocus}
             preset={props.preset}
             panelToggle={panelToggleFor(paneId)}
             tabTargetAt={tabTargetAt}
@@ -483,6 +488,7 @@ type PaneProps = {
   focusLayout: () => boolean
   focusMode: () => boolean
   focusWidth: () => number
+  onExitFocus: () => void
   preset: () => Preset
   panelToggle?: JSX.Element
   tabTargetAt: (
@@ -543,8 +549,8 @@ function Pane(props: PaneProps) {
   // touch screens; ui-sdk always keeps MenuContextTrigger menus as popovers.
   const noteMenu = createMenuController()
   // The stacked pane switcher opens its own controlled menu so the button stays
-  // an ordinary icon control and the menu presents as a sheet on mobile, with a
-  // pointer as well as by touch.
+  // an ordinary icon control; the menu lists panes as a radio group so the
+  // active pane is checked, with a pointer as well as by touch.
   const switcherMenu = createMenuController()
   const [switcherOpen, setSwitcherOpen] = createSignal(false, { ownedWrite: true })
   let switcherButton: HTMLButtonElement | undefined
@@ -1091,6 +1097,9 @@ function Pane(props: PaneProps) {
           x: fitted.x,
           y: fitted.y,
         })
+        // Focus paints panes centered without floating geometry, so a tab that
+        // becomes a floating panel leaves Focus mode first to land in the shell.
+        if (props.focusMode()) props.onExitFocus()
       },
     })
     // The cleanup covers every exit: a release, Escape, a new drag, and unmount.
@@ -1500,9 +1509,7 @@ function Pane(props: PaneProps) {
           </Tooltip>
           <Menu
             controller={switcherMenu}
-            presentation="sheet"
             onOpenChange={(next) => setSwitcherOpen(next)}
-            onAction={(paneId) => props.workspace.activate(paneId)}
           >
             <MenuContent
               align="start"
@@ -1510,16 +1517,25 @@ function Pane(props: PaneProps) {
               aria-label={t('pane.switch')}
               finalFocus={() => switcherButton}
             >
-              <For each={orderedPanes()}>
-                {(entry, index) => (
-                  <MenuItem value={entry.id}>
-                    {t('pane.switchItem', {
-                      index: index() + 1,
-                      title: paneTitle(entry),
-                    })}
-                  </MenuItem>
-                )}
-              </For>
+              <MenuRadioGroup
+                name="active-pane"
+                value={props.workspace.current()?.activePaneId ?? ''}
+                onValueChange={(paneId) => {
+                  if (paneId) props.workspace.activate(paneId)
+                }}
+              >
+                <For each={orderedPanes()}>
+                  {(entry, index) => (
+                    <MenuRadioItem value={entry.id} closeOnSelect>
+                      <MenuItemIndicator />
+                      {t('pane.switchItem', {
+                        index: index() + 1,
+                        title: paneTitle(entry),
+                      })}
+                    </MenuRadioItem>
+                  )}
+                </For>
+              </MenuRadioGroup>
             </MenuContent>
           </Menu>
         </Show>
@@ -1624,7 +1640,6 @@ function Pane(props: PaneProps) {
             controller={noteMenu}
             class="pane-panels"
             data-testid="note-context"
-            canHold={(event) => !(props.stacked() && event.clientX <= EDGE_SWIPE_ZONE)}
           >
             <For each={notes()}>
               {(id) => (

@@ -171,6 +171,8 @@ export const en = {
   'code.copy': 'Copy code',
   'code.copied': 'Copied',
   'code.languageAria': 'Code block language',
+  'code.languageSearch': 'Search languages…',
+  'code.languageEmpty': 'No languages found',
   'code.plainText': 'Plain text',
 
   'image.captionAria': 'Image caption',

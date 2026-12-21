@@ -174,6 +174,8 @@ export const es: Record<MessageKey, Message> = {
   'code.copy': 'Copiar código',
   'code.copied': 'Copiado',
   'code.languageAria': 'Lenguaje del bloque de código',
+  'code.languageSearch': 'Buscar lenguajes…',
+  'code.languageEmpty': 'No se encontraron lenguajes',
   'code.plainText': 'Texto sin formato',
 
   'image.captionAria': 'Leyenda de la imagen',

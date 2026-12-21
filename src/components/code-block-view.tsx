@@ -4,9 +4,13 @@ import type { NodeView } from '@tiptap/pm/view'
 import {
   Combobox,
   ComboboxContent,
+  ComboboxEmpty,
   ComboboxInput,
   ComboboxItem,
+  ComboboxItemIndicator,
   ComboboxList,
+  ComboboxTrigger,
+  ComboboxValue,
   createComboboxController,
 } from '@ui-sdk/solid/combobox'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@ui-sdk/solid/tooltip'
@@ -267,6 +271,11 @@ type LanguageComboboxProps = {
 function LanguageCombobox(props: LanguageComboboxProps) {
   const language = () => (props.node().attrs.language as string | null) ?? PLAIN_TEXT
   const combobox = createComboboxController<string>()
+  const [query, setQuery] = createSignal('', { ownedWrite: true })
+  const [button, setButton] = createSignal<HTMLButtonElement | null>(null)
+  // A choice takes the focus back to the note; closing without one returns it
+  // to the trigger so keyboard users can reopen the list.
+  let chose = false
 
   return (
     <div class="code-block-language">
@@ -274,10 +283,30 @@ function LanguageCombobox(props: LanguageComboboxProps) {
         controller={combobox}
         value={language()}
         itemToLabel={languageLabel}
+        query={query()}
+        onQueryChange={setQuery}
+        // Each opening starts with the full list, not the previous search.
+        onOpenChange={(open) => {
+          if (open) {
+            chose = false
+            setQuery('')
+          }
+        }}
+        onOpenChangeComplete={(open) => {
+          if (open) return
+          if (chose) {
+            chose = false
+            return
+          }
+          button()?.focus()
+        }}
         // The first match is what Enter chooses after a query, instead of asking
         // for an arrow key first.
         autoHighlight
+        modal={false}
+        presentation="auto"
         onValueChange={(value) => {
+          chose = true
           // Plain text is the absence of a language: a fence without a name, not
           // ```` ```plaintext ````.
           props.updateAttributes({
@@ -288,20 +317,40 @@ function LanguageCombobox(props: LanguageComboboxProps) {
           props.focusEditor()
         }}
       >
-        <ComboboxInput
+        <ComboboxTrigger
+          ref={setButton}
+          class="code-block-language-trigger"
           aria-label={t('code.languageAria')}
-          spellcheck={false}
-          autocomplete="off"
-          // The field is its own trigger: a press opens the list, and the label it
-          // holds is selected so the next characters are a query, not an edit.
-          onPointerDown={() => combobox.setOpen(true)}
-          onFocus={(event) => event.currentTarget.select()}
-        />
-        <ComboboxContent>
-          <ComboboxList>
+        >
+          <span class="code-block-language-value">
+            <ComboboxValue>
+              {(state) => state.label || languageLabel(language())}
+            </ComboboxValue>
+          </span>
+        </ComboboxTrigger>
+        <ComboboxContent
+          container={document.body}
+          anchor={button()}
+          class="code-block-language-menu"
+        >
+          <ComboboxInput
+            class="code-block-language-search"
+            aria-label={t('code.languageAria')}
+            placeholder={t('code.languageSearch')}
+            spellcheck={false}
+            autocomplete="off"
+            autofocus
+          />
+          <ComboboxEmpty>{t('code.languageEmpty')}</ComboboxEmpty>
+          <ComboboxList class="code-block-language-list">
             <For each={CODE_LANGUAGES}>
               {(entry) => (
-                <ComboboxItem value={entry.value}>{languageLabel(entry.value)}</ComboboxItem>
+                <ComboboxItem value={entry.value} label={languageLabel(entry.value)}>
+                  {languageLabel(entry.value)}
+                  <ComboboxItemIndicator>
+                    <Icon name="check" />
+                  </ComboboxItemIndicator>
+                </ComboboxItem>
               )}
             </For>
           </ComboboxList>

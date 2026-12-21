@@ -7,7 +7,7 @@ import { createNote } from './notes'
 // proves the attributes, the controls and the painted classes are wired to each
 // other.
 
-async function openCodeBlock(page: Page, name: string) {
+async function openCodeBlock(page: Page, name?: string) {
   await page.goto('/')
   await expect(page.locator('.pane-empty')).toBeVisible()
   await createNote(page, name)
@@ -37,8 +37,8 @@ test('a code block takes its title, its language and copies its text', async ({
   ])
   expect(blockBox!.x - surfaceBox!.x).toBe(16)
   expect(surfaceBox!.x + surfaceBox!.width - (blockBox!.x + blockBox!.width)).toBe(16)
-  const language = block.getByRole('combobox', { name: 'Code block language' })
-  await expect(language).toHaveValue('Plain text')
+  const language = block.getByRole('button', { name: 'Code block language' })
+  await expect(language).toHaveText('Plain text')
 
   const title = block.getByRole('textbox', { name: 'Code block file name' })
   const extension = block.locator('.code-block-extension')
@@ -54,10 +54,17 @@ test('a code block takes its title, its language and copies its text', async ({
   await expect(block.locator('pre code')).toHaveText('const answer = 42')
 
   await language.click()
+  const menu = page.locator('.code-block-language-menu')
+  await expect(menu).toBeVisible()
+  const menuBox = (await menu.boundingBox())!
+  expect(menuBox.height).toBeLessThanOrEqual(18 * 16 + 2)
+  const search = menu.getByRole('combobox', { name: 'Code block language' })
+  await expect(search).toBeVisible()
+  await expect(search).toBeFocused()
   await page.getByRole('option', { name: 'TypeScript', exact: true }).click()
   await expect(extension).toHaveText('.ts')
   await expect(title).toHaveValue('main')
-  await expect(language).toHaveValue('TypeScript')
+  await expect(language).toHaveText('TypeScript')
 
   await expect(block.locator('.th-keyword').filter({ hasText: 'const' })).toHaveText('const')
   await expect(block.locator('.th-number')).toHaveText('42')
@@ -90,7 +97,7 @@ test('the language control filters as it is typed, and types into itself', async
   await page.keyboard.type('const answer = 42')
 
   const block = editor.locator('.code-block')
-  const language = block.getByRole('combobox', { name: 'Code block language' })
+  const language = block.getByRole('button', { name: 'Code block language' })
   const title = block.getByRole('textbox', { name: 'Code block file name' })
   const extension = block.locator('.code-block-extension')
 
@@ -100,13 +107,15 @@ test('the language control filters as it is typed, and types into itself', async
   await expect(title).toHaveValue('main')
 
   await language.click()
-  await language.pressSequentially('Type')
+  const search = page.getByRole('combobox', { name: 'Code block language' })
+  await expect(search).toBeVisible()
+  await search.pressSequentially('Type')
   await expect(page.getByRole('option', { name: 'TypeScript', exact: true })).toBeVisible()
   await expect(page.getByRole('option', { name: 'Plain text', exact: true })).toHaveCount(0)
 
-  await language.press('Enter')
+  await search.press('Enter')
   await expect(extension).toHaveText('.ts')
-  await expect(language).toHaveValue('TypeScript')
+  await expect(language).toHaveText('TypeScript')
   await expect(title).toHaveValue('main')
   // The keystrokes filtered a control inside the header; none of them reached
   // the document.
@@ -117,7 +126,7 @@ test('the language control filters as it is typed, and types into itself', async
 test('holding the language control opens its list without the note menu', async ({ page }) => {
   const editor = await openCodeBlock(page, 'Language hold note')
   const block = editor.locator('.code-block')
-  const language = block.getByRole('combobox', { name: 'Code block language' })
+  const language = block.getByRole('button', { name: 'Code block language' })
   const box = (await language.boundingBox())!
 
   await language.evaluate((element, point) => {
@@ -135,9 +144,11 @@ test('holding the language control opens its list without the note menu', async 
     )
   }, { x: box.x + 8, y: box.y + 8 })
 
-  await expect(page.getByRole('option', { name: 'TypeScript', exact: true })).toBeVisible()
   // Past the context area's 500ms hold delay the note menu stays closed.
   await page.waitForTimeout(650)
+  await expect(page.getByRole('menuitem', { name: 'Format' })).toHaveCount(0)
+  await language.click()
+  await expect(page.getByRole('option', { name: 'TypeScript', exact: true })).toBeVisible()
   await expect(page.getByRole('menuitem', { name: 'Format' })).toHaveCount(0)
   await expect(block.locator('.code-block-language')).toBeVisible()
 })
@@ -146,9 +157,37 @@ test('right-clicking a header control does not open the note menu', async ({ pag
   const editor = await openCodeBlock(page, 'Language context note')
   const language = editor
     .locator('.code-block')
-    .getByRole('combobox', { name: 'Code block language' })
+    .getByRole('button', { name: 'Code block language' })
   await language.click({ button: 'right' })
   await expect(page.getByRole('menuitem', { name: 'Format' })).toHaveCount(0)
+})
+
+test.describe('phone language picker', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+
+  test('opens as a bounded bottom sheet with the search in its header', async ({ page }) => {
+    const editor = await openCodeBlock(page)
+    const block = editor.locator('.code-block')
+    const trigger = block.getByRole('button', { name: 'Code block language' })
+    await expect(trigger).toHaveText('Plain text')
+
+    await trigger.tap()
+    const menu = page.locator('.code-block-language-menu')
+    await expect(menu).toBeVisible()
+    await expect(menu).toHaveAttribute('data-presentation', 'sheet')
+    const search = menu.getByRole('combobox', { name: 'Code block language' })
+    await expect(search).toBeVisible()
+    await expect(menu.getByRole('option', { name: 'TypeScript', exact: true })).toBeVisible()
+    const box = (await menu.boundingBox())!
+    expect(box.height).toBeLessThanOrEqual(844 * 0.7 + 2)
+
+    await search.fill('Type')
+    await expect(menu.getByRole('option', { name: 'TypeScript', exact: true })).toBeVisible()
+    await expect(menu.getByRole('option', { name: 'Plain text', exact: true })).toHaveCount(0)
+    await menu.getByRole('option', { name: 'TypeScript', exact: true }).tap()
+    await expect(menu).toHaveCount(0)
+    await expect(trigger).toHaveText('TypeScript')
+  })
 })
 
 test('a long code block keeps its header in view while it scrolls', async ({ page }) => {

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { createNote } from './notes'
 
 // Focus mode is the only workspace mode besides the base shell. These tests
 // drive the real shell: enter Focus from Settings, measure the centered pane,
@@ -252,6 +253,33 @@ test('Focus mode does not let a floating pane drag invisibly', async ({ page }) 
   const after = (await floating.boundingBox())!
   expect(Math.round(after.x)).toBe(Math.round(before.x))
   expect(Math.round(after.y)).toBe(Math.round(before.y))
+})
+
+test('dragging a tab to float it in Focus mode exits Focus mode', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('.pane-empty')).toBeVisible()
+  await createNote(page, 'Stays')
+  await createNote(page, 'Floats')
+
+  await page.keyboard.press('Control+Space')
+  await page.keyboard.press('f')
+  await expect(page.locator('main.shell')).toHaveAttribute('data-layout', 'focus')
+
+  const tab = page.getByTestId('pane-tab').filter({ hasText: 'Floats' })
+  const box = (await tab.boundingBox())!
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(640, 420, { steps: 12 })
+  await page.mouse.up()
+
+  await expect(page.locator('main.shell')).toHaveAttribute('data-layout', 'left')
+  await expect(page.getByTestId('focus-exit')).toHaveCount(0)
+  await expect(page.getByTestId('focus-splitter-left')).toHaveCount(0)
+  await expect(page.locator('.pane[data-placement="floating"]')).toHaveCount(1)
+  await expect(
+    page.locator('.pane[data-placement="floating"]').getByTestId('pane-tab'),
+  ).toHaveText('Floats')
+  await expect(page.locator('.sidebar')).toBeVisible()
 })
 
 test('Focus keeps the centered pane clear of the top-right close control', async ({ page }) => {

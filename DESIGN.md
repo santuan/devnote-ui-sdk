@@ -111,33 +111,24 @@ already made, so a change extends them instead of picking its own.
   The startup shell paints the same full-height canvas with the header toggle. Stacked shows only
   the active pane, filling the canvas; inactive panes stay mounted so their editors keep undo,
   cursor and scroll. When there is more than one pane, the active header carries a `workspaces`
-  pane-switcher menu (`presentation="auto"`) listing each pane by number and active note title and
-  activating the chosen pane. Stacked disables pane/tab drag, resize, minimize and floating geometry
-  and hides the tab menu's Float item; the saved column/floating layout returns when wide.
+  pane-switcher with a default anchored popover menu: a radio group listing each pane by number and
+  active note title, with the active pane checked through `MenuRadioItem`/`MenuItemIndicator`, and
+  choosing a pane activates it and closes the menu. Stacked disables pane/tab drag, resize, minimize and floating
+  geometry and hides the tab menu's Float item; the saved column/floating layout returns when wide.
   Why: an offcanvas panel gives the one visible pane the full screen, and stacking panes one below
   the other spends the phone's height on chrome and leaves neither editor comfortable to read.
   <!-- 2026-12-20: "la version mobile deberia tener un layouts que el sidebar aparece offcanvas" / "Tampoco esta resuelto como hacemos con las multiples panes. Pero que se abra una abajo de la otra no resulta del todo ideal." -->
 
-- **A rightward swipe from the left edge opens the closed stacked drawer.** At stacked touch widths only, a
-  document-level non-passive touch listener (`src/lib/edge-swipe.ts` holds the pure state machine) tracks a
-  single touch that starts within `EDGE_SWIPE_ZONE` (`24px`) of the left edge while the drawer is closed,
-  or anywhere on the header's logo toggle (`fromEdgeControl`); it tracks that touch's identifier. It stays
-  pending through the slop, cancels without `preventDefault()` when vertical travel dominates, leftward
-  travel or a second finger appears, and ignores form fields, open popups/overlays and scrollers that can
-  still move left (`scrollLeft != 0`) — the note editor is `contenteditable` and fills the canvas, so a
-  swipe over an open note still opens the panel, even when its content overflows horizontally.
-  Once a rightward horizontal move is recognized it calls `preventDefault()` on `touchmove` and opens the
-  drawer on release after `EDGE_SWIPE_THRESHOLD` (`48px`); a tap at the edge is untouched, so the header
-  logo toggle still receives it. The shell sets `overscroll-behavior-x: none` and the ui-sdk `Drawer` sets
-  `preventEdgeSwipe` (which also stops taps right at its own edges). The listener is removed when the app
-  unmounts, leaves stacked width or opens the drawer.
-  Why: the panel is the phone's navigation and the gesture should follow the thumb from the edge
-  without an invisible overlay stealing taps or fighting vertical scroll. **Residual limit:** some OS or
-  browser edge gestures (notably iOS Safari's system back swipe and Android's edge navigation) are
-  reserved before web content can cancel them; the non-passive `preventDefault`, `overscroll-behavior-x`
-  and `preventEdgeSwipe` do everything the web platform allows, but a device whose OS claims the edge can
-  still trigger its own gesture.
-  <!-- 2026-12-20: "al hacer un swipe empezando desde la izquierda hasta la derecha se abra tambien el panel" / "En los celulares que pruebo si lo hago desde el border provoca que vuelva atras, como evitamos ese conflicto?" -->
+- **The stacked drawer opens from the logo toggle only; there is no edge-swipe opener.** The earlier
+  left-edge swipe state machine, its document-level non-passive touch listeners, the shell's
+  `overscroll-behavior-x: none`, the drawer's `preventEdgeSwipe` and the menu's `canHold` gate were
+  removed: the gesture fought vertical scroll, text selection and the OS edge navigation, and did not
+  feel reliable on the phones it targeted. The `notes-toggle` in the active pane header remains the
+  single opener, with the drawer's own dismissal paths (backdrop, Escape, close control, navigation and
+  ui-sdk swipe) intact.
+  Why: opening the panel should not compete with the platform's own edge gestures or the note editor;
+  an explicit control is predictable and works on every device.
+  <!-- 2026-12-20: "saquemos la logica del swipe para abrir el sidebar. No esta funcionando correctamente." -->
 
 - **Storage durability has no shell chrome.** `ensurePersistentStorage()` resolves asynchronously and its
   answer is the copy in Settings › Data & Storage; `Home` passes that signal through to the dialog and no header
@@ -440,10 +431,16 @@ already made, so a change extends them instead of picking its own.
   language maps to (`main` + `.ts` reads `main.ts`, no basename reads `snippet.txt`), and a language
   with no natural extension falls back to `txt`. The field commits on blur/Enter from a local draft,
   never per keystroke, and the fence's info string carries the displayed name (`title="main.ts"`) so it
-  survives export/import. The ui-sdk `Combobox` lists Plain text plus the registered languages and is
-  typed into rather than opened first: a press takes the whole label, typing filters the list, and
-  Enter chooses the first match; choosing one writes the node's `language`, which Markdown reads and
-  writes as the fence name (Plain text means no fence name at all, never ```` ```plaintext ````). An
+  survives export/import. The ui-sdk `Combobox` is a value trigger that opens a search popover:
+  `ComboboxTrigger` shows the current language, the `ComboboxInput` lives inside `ComboboxContent`
+  above the scrolling list (cleared on each open), `autoHighlight` lets Enter choose the first
+  match, and the active language is marked with a `ComboboxItemIndicator` check. Desktop anchors the
+  popover and caps the list at `18rem`; small touch screens use `presentation="auto"` as a bottom
+  sheet with a bounded height and the input in its header. `modal={false}` keeps the page non-inert
+  (an inert page rebuilds the editor node view and closes the picker) and the content renders into
+  `document.body` so ProseMirror never sees the popup DOM. Choosing one writes the node's
+  `language`, which Markdown reads and writes as the fence name (Plain text means no fence name at
+  all, never ```` ```plaintext ````); closing without choosing returns focus to the trigger. An
   icon-only copy control (`aria-label` and a `Tooltip`) sits before the language control: it writes
   the block's exact text and answers on its own wrapper (`data-copied`) by swapping its copy glyph
   for a check for a couple of seconds, then returns the focus to the editor. The header is sticky to the editor surface's scrollport, so a long
@@ -467,6 +464,7 @@ already made, so a change extends them instead of picking its own.
   <!-- 2026-12-13: "Tambien me gustaria usar syntax highlight de tanstack" / answer to the selector question: "Selector dentro del bloque" -->
   <!-- 2026-12-13: "agregarle a cada codeblock, un title. Me gustaria que al final del nombre tome la extension utilizada. Agrega un copy to clipboard y un combobox para seleccionar lenguajes" -->
   <!-- 2026-12-14: "El codeblock tiene un fondo el codigo que esta fuera del sistema de diseño de tokens de colores. En especial background y foreground" -->
+  <!-- 2026-12-21: "El comportamiento de [Image 1] es raro que ocupe tanto. Tampoco me gusta que sea un input en lugar de un trigger con el valor. Que sea mas un combobox pero con el serach dentro del popcontent. Probemos como seaia con el presentacional en mobile" -->
 
   `src/styles/tokens.test.ts` holds it: the block's background and colour, the sticky header's surface,
   the plain token, and the absence of a copied `--th-background`/`--th-token`.
@@ -492,10 +490,9 @@ already made, so a change extends them instead of picking its own.
   controlled `Menu` through `ContextMenuArea` (`src/components/context-menu-area.tsx`): right-click/pen
   opens at the pointer, the keyboard context-menu key anchors to the row, and touch long press uses
   `bindHold`, mirroring ui-sdk's context trigger. The note body's Tiptap menu uses the same controlled
-  `presentation="auto"` pattern (`class="note-menu"`), with `canHold` skipping the stacked left-edge
-  swipe zone. The sheet-safe-area rules in `src/styles/app.css`
-  (`.sidebar-menu[data-presentation='sheet']` and `.pane-switcher-menu[data-presentation='sheet']`,
-  plus `.note-menu[data-presentation='sheet']`) add only the phone's bottom safe-area inset;
+  `presentation="auto"` pattern (`class="note-menu"`). The sheet-safe-area rules in `src/styles/app.css`
+  (`.sidebar-menu[data-presentation='sheet']` and `.note-menu[data-presentation='sheet']`) add only the
+  phone's bottom safe-area inset;
   `--available-height`, `--sheet-backdrop` and the sheet's drag `translate` stay ui-sdk's.
   Why: row actions should sit under the thumb on a phone instead of in a tiny menu anchored to a
   row that may be at the screen's edge, while a mouse keeps the familiar context-menu position.
