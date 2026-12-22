@@ -50,10 +50,24 @@ describe('startup skeleton', () => {
     expect(block('.startup-pane-header .pane-panel-toggle')).toMatch(/display:\s*none;/)
     expect(block('.shell[data-startup-collapsed] > .sidebar')).toMatch(/display:\s*none;/)
     expect(block('.shell[data-stacked] > .sidebar')).toMatch(/display:\s*none;/)
-    expect(block('.shell[data-startup-collapsed] .startup-pane-header .pane-panel-toggle')).toMatch(
-      /display:\s*inline-grid;/,
-    )
+    expect(
+      block(
+        '.shell[data-startup-collapsed]:not([data-stacked]) .startup-pane-header .pane-panel-toggle',
+      ),
+    ).toMatch(/display:\s*inline-grid;/)
     expect(startup.indexOf('class="panel-logo-toggle panel-tab-ghost pane-panel-toggle"')).toBeGreaterThan(-1)
+  })
+
+  test('the stacked startup shell reserves the fixed bottom-left mobile toggle', () => {
+    expect(startup).toContain('class="mobile-logo"')
+    const mobile = block('.mobile-logo')
+    expect(mobile).toMatch(/display:\s*none;/)
+    expect(mobile).toMatch(/position:\s*fixed;/)
+    expect(mobile).toMatch(/left:\s*0;/)
+    expect(mobile).toMatch(/bottom:\s*0;/)
+    expect(mobile).toMatch(/z-index:\s*100;/)
+    expect(block('.shell[data-stacked] .mobile-logo')).toMatch(/display:\s*grid;/)
+    expect(block('.shell[data-stacked] .focus-logo')).toMatch(/display:\s*none;/)
   })
 
   test('the status line uses the loaded status width and the view tabs carry their hint identity', () => {
@@ -64,7 +78,7 @@ describe('startup skeleton', () => {
     expect(block('.panel-status')).toMatch(/display:\s*flex;/)
   })
 
-  test('the stacked startup shell paints the full canvas with the pane-header toggle and no sidebar track', () => {
+  test('the stacked startup shell paints the full canvas with the fixed bottom-left toggle and no sidebar track', () => {
     expect(startup).toContain('viewport > 0 && viewport <= STACK_BELOW')
     expect(startup).toContain('stacked || hint.collapsed')
     expect(startup).toContain("data-startup-collapsed={stacked || hint.collapsed ? '' : undefined}")

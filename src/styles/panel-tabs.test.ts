@@ -79,6 +79,9 @@ describe('panel tabs', () => {
     expect(status).toBeGreaterThan(tabs)
     expect(panelTabs, 'the hardcoded logo came back').not.toContain('<Logo')
     expect(block('.panel-list-row')).toMatch(/justify-content:\s*space-between;/)
+    // Both chrome rows own the same inline-end inset: the close and the status
+    // end on one line instead of the close touching the panel or drawer edge.
+    expect(block('.panel-tabs')).toMatch(/padding-inline-end:\s*0\.5rem;/)
     expect(block('.panel-list-row')).toMatch(/padding-inline-end:\s*0\.5rem;/)
     expect(block('.panel-views')).toMatch(/gap:\s*0\.5rem;/)
     expect(block('.panel-tab-actions')).toMatch(/margin-inline-start:\s*auto;/)
@@ -162,16 +165,23 @@ describe('panel tabs', () => {
     expect(component).toContain("t('panel.hide')")
     expect(component).toContain("t('panel.show')")
     expect(component.match(/name="panel-left"/g) ?? []).toHaveLength(1)
-    // Focus mode pins the only toggle at the top-left; the sidebar keeps a
-    // spacer and the pane header drops its toggle there.
+    // Focus mode pins the only toggle at the top-left on desktop; stacked pins
+    // it to the window's bottom-left corner while the drawer is closed. The
+    // sidebar keeps a spacer in Focus, and the pane header drops its toggle.
     expect(notesApp).toContain('class="focus-logo">{panelToggle()}</div>')
+    expect(notesApp).toContain('class="mobile-logo">{panelToggle()}</div>')
     expect(notesApp).toContain('class="panel-logo-spacer"')
     expect(notesApp).toContain('leading={')
     expect(notesApp).toContain("collapsed() && layout() !== 'focus'")
     expect(notesApp).toContain("panelToggle('pane-panel-toggle')")
+    expect(notesApp).not.toContain("(stacked() && !mobileSidebarOpen() && layout() !== 'focus')")
     expect(notePanes).toContain('panelToggle={panelToggleFor(paneId)}')
-    expect(notePanes).toContain('if (props.stacked()) {')
-    expect(notePanes).toContain('props.workspace.current()?.activePaneId === paneId')
+    const toggleFor = notePanes.slice(
+      notePanes.indexOf('const panelToggleFor'),
+      notePanes.indexOf('const handles'),
+    )
+    expect(toggleFor).not.toContain('props.stacked()')
+    expect(toggleFor).not.toContain('activePaneId')
     expect(notePanes).toContain('{props.panelToggle}')
     expect(block('.pane-panel-toggle')).toMatch(/margin-inline-start:\s*-0\.5rem;/)
     // The collapsed logo keeps a group gap before the note tabs, never a

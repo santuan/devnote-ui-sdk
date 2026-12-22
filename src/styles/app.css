@@ -124,11 +124,13 @@ body {
 }
 
 /* Stacked, the panel is a ui-sdk Drawer whose content drops its own padding and
-   gap so the aside fills the drawer with the panel's gutter. */
+   gap so the aside fills the drawer with the panel's gutter. Its overflow stays
+   visible: ui-sdk paints a drawer-content::after rail at right: 100% to cover
+   the gap a swipe past the open edge opens, and clipping it exposes the page. */
 .sidebar-drawer {
   padding: 0;
   gap: 0;
-  overflow: hidden;
+  overflow: visible;
 }
 
 .sidebar-drawer > .sidebar {
@@ -148,6 +150,9 @@ body {
      0.5rem. Pulling the strip up by that difference puts the panel's icons on the
      same line as the note tabs and their close. */
   margin-block-start: -0.5rem;
+  /* The sidebar ends at its rows: the top row owns the same 0.5rem end inset as
+     the list row below, so the close keeps its frame off the panel/drawer edge. */
+  padding-inline-end: 0.5rem;
 }
 
 /* The identity cluster before the tabs. The square logo toggle is pulled back by
@@ -950,20 +955,33 @@ body {
   z-index: 100;
 }
 
+/* Stacked pins the one logo toggle to the window's bottom-left corner while
+   the drawer is closed, within thumb reach instead of the pane header; the
+   startup shell carries the same ghost hidden off-stacked. */
+.mobile-logo {
+  display: none;
+  position: fixed;
+  left: 0;
+  bottom: 0;
+  z-index: 100;
+}
+
+.shell[data-stacked] .mobile-logo {
+  display: grid;
+}
+
+/* Stacked Focus uses the same bottom-left toggle, never the desktop corner. */
+.shell[data-stacked] .focus-logo {
+  display: none;
+}
+
 .panel-logo-spacer {
   display: block;
   width: 2rem;
   height: 2rem;
 }
 
-/* Stacked Focus: the active header reserves the pinned logo's box like the
-   collapsed toggle does, and the switcher clears the pinned exit control. */
-.focus-pane-spacer {
-  flex: none;
-  margin-inline-start: -0.5rem;
-  margin-inline-end: 0.75rem;
-}
-
+/* Stacked Focus: the switcher clears the pinned exit control. */
 .shell[data-layout='focus'] .pane-switcher {
   margin-inline-end: 1.75rem;
 }
@@ -1075,7 +1093,7 @@ body {
   display: none;
 }
 
-.shell[data-startup-collapsed] .startup-pane-header .pane-panel-toggle {
+.shell[data-startup-collapsed]:not([data-stacked]) .startup-pane-header .pane-panel-toggle {
   display: inline-grid;
 }
 

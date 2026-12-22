@@ -35,6 +35,7 @@ async function measure(page: Page) {
     panes: await boxFor(page, '.pane > .pane-panels'),
     empty: await boxFor(page, '.pane .pane-empty'),
     paneToggle: await boxFor(page, '.pane > .pane-header button'),
+    mobileLogo: await boxFor(page, '.mobile-logo button'),
   }
 }
 
@@ -84,6 +85,7 @@ test('the skeleton sizes to the loaded empty pane on desktop', async ({ page }) 
 test('the skeleton sizes to the loaded stacked shell on a phone width', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await compareSkeletonWithLoaded(page)
+  await expect(page.locator('.mobile-logo [data-testid="notes-toggle"]')).toBeVisible()
 })
 
 test('the skeleton collapses and keeps the pane header toggle', async ({ page }) => {

@@ -368,11 +368,12 @@ already made (radius scale, motion tokens), so a change extends them instead of 
   corner (`.focus-exit`, `top`/`right` `0.5rem`, `z-index` 100) above every pane and floating panel:
   pressing it calls `chooseLayout('left')`, restoring the base shell and hiding the control. It stays
   visible below `STACK_BELOW` too, where the focused geometry is dropped and widening applies Focus
-  again. The Devnote logo toggle is pinned the same way at the window's top-left corner
+  again. On desktop the Devnote logo toggle is pinned the same way at the window's top-left corner
   (`.focus-logo`, `top`/`left` `0.5rem`, `z-index` 100), mounted once: in Focus mode the open sidebar's
   `panel-leading` keeps a `2rem` `.panel-logo-spacer` and the collapsed pane header renders no toggle,
   so the fixed logo stays reachable even when the panel is hidden; the startup shell paints the same
-  corner ghost. Focus mode is also toggled by the `focus.toggle` command (`<leader>f`, View group)
+  corner ghost. Stacked Focus instead uses the bottom-left `.mobile-logo` toggle and reserves no
+  header spacer. Focus mode is also toggled by the `focus.toggle` command (`<leader>f`, View group)
   declared in `src/lib/commands.ts` and run through `chooseLayout`. A floating pane keeps its
   placement but hides its `minimize-pane` control while Focus mode is on.
 - `useViewport` (`src/lib/use-viewport.ts`) is the one resize listener: it feeds the shell and the notes
@@ -382,15 +383,22 @@ already made (radius scale, motion tokens), so a change extends them instead of 
   rendered. Never split below that width.
 - Stacked, the notes panel is an offcanvas ui-sdk `Drawer` (`side="start"`) holding the same `<aside>`
   markup, controlled by a transient `mobileSidebarOpen` signal that starts closed and never writes the
-  desktop `collapsed` hint. The single logo toggle lives in the active pane header when the drawer is
-  closed and in the panel row when open (Focus keeps its pinned logo). Backdrop press, Escape, swipe,
+  desktop `collapsed` hint. The single logo toggle is fixed at the window's bottom-left corner
+  (`.mobile-logo`, `left: 0; bottom: 0`, `z-index: 100`) while the drawer is closed and in the panel
+  row when open; stacked Focus uses that same bottom-left toggle instead of the desktop `.focus-logo`,
+  and the pane header carries no toggle or logo spacer while stacked. Backdrop press, Escape, swipe,
   the panel close `×` and navigation that reveals canvas content (note, vault file, open-all, new note,
   Settings/Search, saved-workspace switch) close it, and crossing the breakpoint closes it; the startup
-  shell and `STARTUP_HINT_SCRIPT` paint the same full-canvas stacked geometry with the header toggle.
-  Desktop keeps the resizable column and its persisted `collapsed` preference unchanged.
-- Stacked touch screens open the drawer only from the `notes-toggle` control; there is no edge-swipe
-  opener. `e2e/mobile-sidebar.spec.ts` keeps the toggle open/close paths, and the drawer no longer sets
-  `preventEdgeSwipe` or changes the shell's overscroll behaviour.
+  shell and `STARTUP_HINT_SCRIPT` paint the same full-canvas stacked geometry with the fixed
+  bottom-left ghost (`.shell[data-stacked] .mobile-logo`). Desktop keeps the resizable column and its
+  persisted `collapsed` preference unchanged.
+- Stacked touch screens open the drawer only from the fixed bottom-left `notes-toggle` control; there
+  is no edge-swipe opener (on Chrome mobile the edge gesture could navigate back).
+  `e2e/mobile-sidebar.spec.ts` keeps the toggle open/close paths, and the drawer no longer sets
+  `preventEdgeSwipe` or changes the shell's overscroll behaviour. `.sidebar-drawer` keeps `overflow:
+  visible` so ui-sdk's `drawer-content::after` rail covers the gap a drag past the open edge opens;
+  clipping it exposed the page behind the shifted drawer. The swipe toward the closed edge still
+  dismisses it; the mobile spec measures the covered strip and the swipe close.
 - The note body's Tiptap context menu is a controlled `Menu` opened through `ContextMenuArea` with
   `presentation="auto"` and `class="note-menu"` (`note-panes.tsx`): desktop keeps the anchored popover,
   small touch screens get a bottom sheet with `.note-menu[data-presentation='sheet']` safe-area padding.
@@ -440,7 +448,9 @@ already made (radius scale, motion tokens), so a change extends them instead of 
   the list row pull back by `-0.5rem` so
   their first controls land on the panel's gutter; the tabs follow the logo without their own pull-back.
   The top row sits on the pane header's `0.5rem` line, so the panel's chrome aligns with the note tabs
-  and their close. `MIN_SIDEBAR` is `300` so the controls fit at the minimum width.
+  and their close. Both rows keep the same `0.5rem` inline-end inset, so the close and the status line
+  end on one line inside the panel's edge, never flush against the sidebar or drawer edge.
+  `MIN_SIDEBAR` is `300` so the controls fit at the minimum width.
   The order and the current view live in the same `devnote:sidebar` hint, not the workspace row, so the
   startup shell paints the strip in place; `src/lib/panel-tabs.ts` normalizes a saved order. The Pinned
   view filters the live list; the status line stays in both.

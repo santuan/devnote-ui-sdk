@@ -303,7 +303,7 @@ function Startup() {
       data-stacked={stacked || undefined}
       data-startup-collapsed={stacked || hint.collapsed ? '' : undefined}
     >
-      {focusMode ? (
+      {focusMode && !stacked ? (
         <div class="focus-logo">
           <button
             type="button"
@@ -315,6 +315,18 @@ function Startup() {
           </button>
         </div>
       ) : null}
+      {/* Stacked hides the desktop focus logo and shows this fixed bottom-left
+          ghost once the hint script sets data-stacked, matching the loaded app. */}
+      <div class="mobile-logo">
+        <button
+          type="button"
+          class="panel-logo-toggle panel-tab-ghost"
+          disabled
+          aria-hidden="true"
+        >
+          <Logo class="panel-logo" />
+        </button>
+      </div>
       {!stacked && !hint.collapsed ? (
         <aside class="sidebar" aria-label={t('app.notesSidebar')} aria-busy="true">
           {/* The panel's chrome, in the order and view the hint saved: the

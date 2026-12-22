@@ -214,18 +214,11 @@ export function NotePanes(props: NotePanesProps) {
     const current = props.workspace.current()
     return current ? mainPane(current)?.id : undefined
   }
-  // Collapsed desktop mounts the toggle on the main pane; stacked mounts it on
-  // the active pane, which may be another column (or a floating panel) after
-  // "Open in a new pane". Only one pane ever receives it.
-  const panelToggleFor = (paneId: string) => {
-    if (!props.panelToggle) return undefined
-    if (props.stacked()) {
-      return props.workspace.current()?.activePaneId === paneId
-        ? props.panelToggle
-        : undefined
-    }
-    return paneId === mainPaneId() ? props.panelToggle : undefined
-  }
+  // Collapsed desktop mounts the toggle on the main pane; stacked uses the
+  // fixed bottom-left mobile toggle instead of any pane header. Only one pane
+  // ever receives it.
+  const panelToggleFor = (paneId: string) =>
+    paneId === mainPaneId() ? props.panelToggle : undefined
   // The handle between column `n` and `n + 1`; stable numbers, so a preview does
   // not remount the splitter under the pointer.
   const handles = createMemo(() =>
@@ -442,7 +435,6 @@ export function NotePanes(props: NotePanesProps) {
             columns={columns}
             viewport={props.viewport}
             stacked={props.stacked}
-            focusLayout={props.focus}
             focusMode={focusMode}
             focusWidth={focusPaneWidth}
             onExitFocus={props.onExitFocus}
@@ -484,8 +476,6 @@ type PaneProps = {
   columns: () => Columns
   viewport: () => Bounds
   stacked: () => boolean
-  /** The user's Focus preference, even while stacked, so the pinned logo keeps its box. */
-  focusLayout: () => boolean
   focusMode: () => boolean
   focusWidth: () => number
   onExitFocus: () => void
@@ -1273,12 +1263,6 @@ function Pane(props: PaneProps) {
           <span class="pane-minimized-title" data-testid="minimized-title">
             {activeNoteId() ? title(activeNoteId()!) : t('pane.empty')}
           </span>
-        </Show>
-
-        {/* Stacked Focus pins the logo at the window corner, so the active
-            header reserves its box; the tab strip must not run under it. */}
-        <Show when={props.stacked() && props.focusLayout() && isActive()}>
-          <span class="panel-logo-spacer focus-pane-spacer" aria-hidden="true" />
         </Show>
 
         {props.panelToggle}

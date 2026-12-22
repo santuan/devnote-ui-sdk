@@ -44,7 +44,30 @@ async function expectDrawerClosed(page: Page): Promise<void> {
   await expect(page.getByTestId('notes-toggle')).toHaveAttribute('aria-pressed', 'false')
 }
 
-test('a phone starts without a sidebar column and opens the drawer from the pane header', async ({
+// Wait until the drawer stops moving instead of sleeping for its animation:
+// the pointer driver settles with a spring, so a fixed delay could still press
+// mid-flight.
+async function settleDrawer(page: Page): Promise<void> {
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const content = document.querySelector('[data-slot="drawer-content"]')
+        if (!content) throw new Error('missing drawer content')
+        let stable = 0
+        let last = content.getBoundingClientRect().left
+        const tick = () => {
+          const left = content.getBoundingClientRect().left
+          stable = Math.abs(left - last) < 0.5 ? stable + 1 : 0
+          last = left
+          if (stable >= 3) resolve()
+          else requestAnimationFrame(tick)
+        }
+        requestAnimationFrame(tick)
+      }),
+  )
+}
+
+test('a phone starts without a sidebar column and opens the drawer from the fixed bottom-left logo', async ({
   page,
 }) => {
   await page.goto('/')
@@ -56,12 +79,91 @@ test('a phone starts without a sidebar column and opens the drawer from the pane
   await createNote(page)
   await expect(page.getByTestId('pane-tab')).toHaveCount(1)
 
+  const closedToggle = (await page.getByTestId('notes-toggle').boundingBox())!
+  const viewport = page.viewportSize()!
+  expect(closedToggle.x).toBeLessThan(1)
+  expect(Math.abs(closedToggle.y + closedToggle.height - viewport.height)).toBeLessThan(1)
+  await expect(page.locator('.pane-header').getByTestId('notes-toggle')).toHaveCount(0)
+
   await openDrawer(page)
+  // Read the three rects in one frame: the drawer slides in, so separate
+  // boundingBox calls would sample the animation at different offsets.
+  const rightEdges = await page.evaluate(() => {
+    const right = (selector: string) => {
+      const element = document.querySelector(selector)
+      if (!element) throw new Error(`missing ${selector}`)
+      return element.getBoundingClientRect().right
+    }
+    return {
+      drawer: right('[data-slot="drawer-content"]'),
+      close: right('[data-testid="notes-close"]'),
+      status: right('[data-testid="status"]'),
+    }
+  })
+  // The top row's close keeps the same 0.5rem end inset as the list row's
+  // status, so its frame never merges with the drawer's right edge.
+  expect(Math.abs(rightEdges.close - rightEdges.status)).toBeLessThanOrEqual(1)
+  expect(rightEdges.drawer - rightEdges.close).toBeGreaterThanOrEqual(6)
+
   const note = page.locator('li.note').first()
   await expect(note).toBeVisible()
   await note.getByTestId('note-title').click()
   await expectDrawerClosed(page)
   await expect(page.getByTestId('pane-tab')).toHaveCount(1)
+  const reopenedToggle = (await page.getByTestId('notes-toggle').boundingBox())!
+  expect(reopenedToggle.x).toBeLessThan(1)
+  expect(Math.abs(reopenedToggle.y + reopenedToggle.height - viewport.height)).toBeLessThan(1)
+})
+
+test('a rightward drag keeps the drawer cover over the gap and a leftward swipe still closes it', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await expect(page.locator('.pane-empty')).toBeVisible()
+  await openDrawer(page)
+  await settleDrawer(page)
+
+  const sidebar = (await page.locator('.sidebar').boundingBox())!
+  // The sidebar's bottom padding is empty space, so the press is a drag
+  // surface and never lands on a control.
+  const pressY = sidebar.y + sidebar.height - 8
+  await page.mouse.move(sidebar.x + sidebar.width / 2, pressY)
+  await page.mouse.down()
+  await page.mouse.move(sidebar.x + sidebar.width / 2 + 160, pressY, { steps: 6 })
+  await expect(page.locator('[data-slot="drawer-content"]')).toHaveAttribute(
+    'data-dragging',
+    '',
+  )
+
+  // Sample the exposed strip while the pointer is still down: ui-sdk's
+  // drawer-content::after paints there at right: 100%, so its own element must
+  // be the hit target and its background must match the drawer's.
+  const gap = await page.evaluate(async () => {
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    const content = document.querySelector('[data-slot="drawer-content"]')
+    if (!(content instanceof HTMLElement)) throw new Error('missing drawer content')
+    const rect = content.getBoundingClientRect()
+    const hit = document.elementFromPoint(rect.left - 8, rect.top + rect.height / 2)
+    return {
+      left: rect.left,
+      hitIsDrawer: hit === content,
+      after: getComputedStyle(content, '::after').backgroundColor,
+      background: getComputedStyle(content).backgroundColor,
+    }
+  })
+  expect(gap.left).toBeGreaterThan(16)
+  expect(gap.hitIsDrawer).toBe(true)
+  expect(gap.after).toBe(gap.background)
+
+  await page.mouse.up()
+  await settleDrawer(page)
+
+  // The same drawer still closes on a swipe toward its closed edge.
+  await page.mouse.move(sidebar.x + sidebar.width - 16, pressY)
+  await page.mouse.down()
+  await page.mouse.move(sidebar.x + 8, pressY, { steps: 6 })
+  await page.mouse.up()
+  await expectDrawerClosed(page)
 })
 
 test('the backdrop and Escape close the drawer without writing the desktop preference', async ({

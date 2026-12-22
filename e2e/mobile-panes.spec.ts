@@ -66,7 +66,7 @@ test.describe('phone one-pane workspace', () => {
     await expect(switcher).toBeVisible()
   })
 
-  test('stacked Focus keeps the pinned logo clear of the tab and the switcher clear of the exit', async ({
+  test('stacked Focus keeps the bottom-left logo and the switcher clear of the exit', async ({
     page,
   }) => {
     await page.addInitScript(() => {
@@ -102,8 +102,12 @@ test.describe('phone one-pane workspace', () => {
     await expect(logo).toHaveCount(1)
     await expect(logo).toBeVisible()
     const logoBox = (await logo.boundingBox())!
-    const activeTab = (await page.locator('.pane[data-active] [data-testid="pane-tab"]').first().boundingBox())!
-    expect(activeTab.x).toBeGreaterThanOrEqual(logoBox.x + logoBox.width)
+    const viewport = page.viewportSize()!
+    expect(logoBox.x).toBeLessThan(1)
+    expect(Math.abs(logoBox.y + logoBox.height - viewport.height)).toBeLessThan(1)
+    // The stacked Focus header no longer reserves a top-left logo box.
+    await expect(page.locator('.focus-pane-spacer')).toHaveCount(0)
+    await expect(page.locator('.pane[data-active] [data-testid="pane-tab"]').first()).toBeVisible()
 
     const exitBox = (await page.getByTestId('focus-exit').boundingBox())!
     const switcher = page.getByTestId('pane-switcher')
@@ -113,7 +117,7 @@ test.describe('phone one-pane workspace', () => {
     await expect(page.locator('.pane-switcher-menu')).toHaveAttribute('data-presentation', 'popover')
   })
 
-  test('the closed drawer keeps the single logo toggle in the active pane header after a note opens in a new pane', async ({
+  test('the closed drawer keeps the single logo toggle fixed at the bottom-left after a note opens in a new pane', async ({
     page,
   }) => {
     await page.goto('/')
@@ -137,8 +141,14 @@ test.describe('phone one-pane workspace', () => {
     await expect(page.locator('.pane')).toHaveCount(2)
     await expect(page.locator('.pane:visible')).toHaveCount(1)
     await expect(page.getByTestId('notes-toggle')).toHaveCount(1)
-    await expect(page.getByTestId('notes-toggle')).toBeVisible()
-    await expect(page.locator('.pane[data-active] [data-testid="notes-toggle"]')).toBeVisible()
+    const toggle = page.getByTestId('notes-toggle')
+    await expect(toggle).toBeVisible()
+    await expect(page.locator('.pane-header').getByTestId('notes-toggle')).toHaveCount(0)
+    await expect(page.locator('.mobile-logo').getByTestId('notes-toggle')).toBeVisible()
+    const toggleBox = (await toggle.boundingBox())!
+    const viewport = page.viewportSize()!
+    expect(toggleBox.x).toBeLessThan(1)
+    expect(Math.abs(toggleBox.y + toggleBox.height - viewport.height)).toBeLessThan(1)
   })
 })
 

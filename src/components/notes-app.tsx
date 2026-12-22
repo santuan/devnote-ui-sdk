@@ -541,7 +541,10 @@ export function Notes(props: NotesProps) {
     }
   }
 
-  /** The one square logo toggle, mounted either in the panel row or the main pane header. */
+  /**
+   * The one square logo toggle, mounted in the panel row, the main pane header
+   * on collapsed desktop, or the fixed bottom-left mobile corner on stacked.
+   */
   const panelToggle = (extraClass?: string) => (
     <PanelToggle
       class={extraClass}
@@ -1928,7 +1931,7 @@ export function Notes(props: NotesProps) {
       <AppHotkeys hotkeys={keymap.hotkeys} actions={actions} />
       <Show when={layout() === 'focus'}>
         <>
-          <Show when={!(stacked() && mobileSidebarOpen())}>
+          <Show when={!stacked()}>
             <div class="focus-logo">{panelToggle()}</div>
           </Show>
           <div class="focus-exit">
@@ -1941,6 +1944,12 @@ export function Notes(props: NotesProps) {
             </PanelIconButton>
           </div>
         </>
+      </Show>
+      {/* Stacked pins the one logo toggle to the window's bottom-left corner
+          while the drawer is closed, within thumb reach instead of the pane
+          header at the top (stacked Focus uses this same toggle). */}
+      <Show when={stacked() && !mobileSidebarOpen()}>
+        <div class="mobile-logo">{panelToggle()}</div>
       </Show>
       <Show when={stacked()}>
         <Drawer open={mobileSidebarOpen()} onOpenChange={setMobileSidebarOpen} side="start">
@@ -2034,8 +2043,7 @@ export function Notes(props: NotesProps) {
           onExitFocus={() => chooseLayout('left')}
           preset={keymap.preset}
           panelToggle={
-            ((!stacked() && collapsed() && layout() !== 'focus') ||
-              (stacked() && !mobileSidebarOpen() && layout() !== 'focus'))
+            !stacked() && collapsed() && layout() !== 'focus'
               ? panelToggle('pane-panel-toggle')
               : undefined
           }

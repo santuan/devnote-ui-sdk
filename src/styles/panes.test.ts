@@ -395,12 +395,12 @@ describe('the stacked one-pane layout', () => {
 })
 
 describe('the stacked pane toggle', () => {
-  test('the closed-drawer toggle rides the active pane on stacked and the main pane on desktop', () => {
+  test('the closed drawer drops the header toggle while collapsed desktop keeps it on the main pane', () => {
     const toggle = panes.slice(panes.indexOf('const panelToggleFor'), panes.indexOf('const handles'))
 
-    expect(toggle).toContain('if (props.stacked()) {')
-    expect(toggle).toContain('props.workspace.current()?.activePaneId === paneId')
-    expect(toggle).toContain('return paneId === mainPaneId() ? props.panelToggle : undefined')
+    expect(toggle).not.toContain('props.stacked()')
+    expect(toggle).not.toContain('activePaneId')
+    expect(toggle).toContain('paneId === mainPaneId() ? props.panelToggle : undefined')
     expect(panes).toContain('panelToggle={panelToggleFor(paneId)}')
     expect(panes, 'only one pane may receive the toggle').not.toContain(
       'panelToggle={paneId === mainPaneId() ? props.panelToggle : undefined}',

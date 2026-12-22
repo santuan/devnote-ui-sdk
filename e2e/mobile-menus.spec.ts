@@ -123,7 +123,12 @@ test.describe('phone sidebar menus', () => {
     await page.goto('/')
     await expect(page.locator('.pane-empty')).toBeVisible()
     const toggle = page.getByTestId('notes-toggle')
-    await toggle.dispatchEvent('contextmenu', { clientX: 20, clientY: 20, button: 2 })
+    const box = (await toggle.boundingBox())!
+    await toggle.dispatchEvent('contextmenu', {
+      clientX: box.x + 8,
+      clientY: box.y + 8,
+      button: 2,
+    })
 
     const menu = page.locator('.panel-logo-menu')
     await expect(menu).toBeVisible()

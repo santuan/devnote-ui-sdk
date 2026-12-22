@@ -260,11 +260,13 @@ describe('workspace layouts', () => {
     expect(exit.get('z-index')).toBe('100')
   })
 
-  test('Focus mode pins the logo toggle to the top-left corner', () => {
+  test('Focus mode pins the desktop logo toggle to the top-left corner', () => {
     expect(notesApp).toContain('class="focus-logo"')
     expect(notesApp).toContain('class="panel-logo-spacer"')
-    // The sidebar/header mounts step aside in focus so only one toggle exists.
+    // The sidebar/header mounts step aside in focus so only one toggle exists;
+    // stacked Focus uses the bottom-left mobile toggle instead.
     expect(notesApp).toContain("layout() !== 'focus'")
+    expect(notesApp).toMatch(/<Show when=\{!stacked\(\)\}>\s*<div class="focus-logo">/)
     const logo = rule(css, '.focus-logo')
     expect(logo.get('position')).toBe('fixed')
     expect(logo.get('top')).toBe('0.5rem')
@@ -273,6 +275,22 @@ describe('workspace layouts', () => {
     const spacer = rule(css, '.panel-logo-spacer')
     expect(spacer.get('width')).toBe('2rem')
     expect(spacer.get('height')).toBe('2rem')
+  })
+
+  test('stacked pins the single logo toggle to the window bottom-left corner', () => {
+    expect(notesApp).toContain('class="mobile-logo">{panelToggle()}</div>')
+    expect(notesApp).toContain('stacked() && !mobileSidebarOpen()')
+    // Stacked drops the pane-header toggle and uses the bottom-left corner.
+    expect(notesApp).not.toContain("(stacked() && !mobileSidebarOpen() && layout() !== 'focus')")
+    const mobile = rule(css, '.mobile-logo')
+    expect(mobile.get('position')).toBe('fixed')
+    expect(mobile.get('left')).toBe('0')
+    expect(mobile.get('bottom')).toBe('0')
+    expect(mobile.get('z-index')).toBe('100')
+    expect(rule(css, '.shell[data-stacked] .mobile-logo').get('display')).toBe('grid')
+    // Stacked Focus uses the same bottom-left toggle, not the desktop top-left one.
+    expect(rule(css, '.shell[data-stacked] .focus-logo').get('display')).toBe('none')
+    expect(notePanes).not.toContain('focus-pane-spacer')
   })
 
   test('the retired Notes left/right/three/top layout rules are gone', () => {
@@ -360,7 +378,10 @@ describe('workspace layouts', () => {
     const drawer = rule(css, '.sidebar-drawer')
     expect(drawer.get('padding')).toBe('0')
     expect(drawer.get('gap')).toBe('0')
-    expect(drawer.get('overflow')).toBe('hidden')
+    // ui-sdk's drawer-content::after sits at right: 100% to cover the gap a
+    // swipe past the open edge opens; clipping the content cuts that cover off
+    // and exposes the page behind the shifted drawer.
+    expect(drawer.get('overflow')).toBe('visible')
     expect(rule(css, '.sidebar-drawer > .sidebar').get('flex')).toBe('1 1 0%')
     expect(rule(css, '.sidebar-drawer > .sidebar').get('min-height')).toBe('0')
   })

@@ -103,12 +103,15 @@ already made, so a change extends them instead of picking its own.
 - **On stacked widths the notes panel is an offcanvas drawer and the canvas owns one pane.** At or
   below `STACK_BELOW` (`960px`) the panel is a controlled ui-sdk `Drawer` (`side="start"`, backdrop,
   focus trap and inert page) holding the same sidebar markup; its open state is transient, starts
-  closed and never writes the desktop `collapsed` hint. The single Devnote logo toggle stays in the
-  active pane header while the drawer is closed and in the panel row while open (Focus keeps its
-  pinned logo), so there are never two `notes-toggle` controls. Backdrop press, Escape, swipe, the
-  panel's close `×` and navigation that reveals canvas content (a note, vault file, open-all, new
-  note, Settings/Search, saved-workspace switch) close it, and crossing the breakpoint closes it.
-  The startup shell paints the same full-height canvas with the header toggle. Stacked shows only
+  closed and never writes the desktop `collapsed` hint. The single Devnote logo toggle is pinned fixed
+  to the window's bottom-left corner (`.mobile-logo`, `left: 0; bottom: 0`, `z-index` 100) while the
+  drawer is closed — within thumb reach instead of the top pane header — and sits in the panel row
+  while open; stacked Focus uses that same bottom-left toggle instead of the desktop top-left logo,
+  so there are never two `notes-toggle` controls and the active header reserves no logo box. Backdrop
+  press, Escape, swipe, the panel's close `×` and navigation that reveals canvas content (a note,
+  vault file, open-all, new note, Settings/Search, saved-workspace switch) close it, and crossing
+  the breakpoint closes it. The startup shell paints the same full-height canvas with the same
+  fixed bottom-left ghost. Stacked shows only
   the active pane, filling the canvas; inactive panes stay mounted so their editors keep undo,
   cursor and scroll. When there is more than one pane, the active header carries a `workspaces`
   pane-switcher with a default anchored popover menu: a radio group listing each pane by number and
@@ -118,17 +121,27 @@ already made, so a change extends them instead of picking its own.
   Why: an offcanvas panel gives the one visible pane the full screen, and stacking panes one below
   the other spends the phone's height on chrome and leaves neither editor comfortable to read.
   <!-- 2026-12-20: "la version mobile deberia tener un layouts que el sidebar aparece offcanvas" / "Tampoco esta resuelto como hacemos con las multiples panes. Pero que se abra una abajo de la otra no resulta del todo ideal." -->
+  <!-- 2026-12-22: "Por ahora vamos a poner un boton en mobile, fixed left bottom 0 para abrir el sidebar sin que llevar el dedo hasta arriba de todo" -->
 
 - **The stacked drawer opens from the logo toggle only; there is no edge-swipe opener.** The earlier
   left-edge swipe state machine, its document-level non-passive touch listeners, the shell's
   `overscroll-behavior-x: none`, the drawer's `preventEdgeSwipe` and the menu's `canHold` gate were
   removed: the gesture fought vertical scroll, text selection and the OS edge navigation, and did not
-  feel reliable on the phones it targeted. The `notes-toggle` in the active pane header remains the
-  single opener, with the drawer's own dismissal paths (backdrop, Escape, close control, navigation and
-  ui-sdk swipe) intact.
+  feel reliable on the phones it targeted (on Chrome mobile the gesture often triggers browser back).
+  The fixed bottom-left `notes-toggle` on stacked remains the single opener, with the drawer's own
+  dismissal paths (backdrop, Escape, close control, navigation and ui-sdk swipe) intact.
   Why: opening the panel should not compete with the platform's own edge gestures or the note editor;
   an explicit control is predictable and works on every device.
   <!-- 2026-12-20: "saquemos la logica del swipe para abrir el sidebar. No esta funcionando correctamente." -->
+
+- **The stacked drawer keeps its own surface over the gap a drag past the open edge opens.** ui-sdk
+  paints a `drawer-content::after` rail (`6rem` wide at `right: 100%`, `background: inherit`) for that
+  gap; `.sidebar-drawer` keeps `overflow: visible` so the rail is not clipped, while the aside still
+  scrolls itself. The ui-sdk swipe toward the closed edge stays enabled and dismisses the drawer.
+  Why: clipping the content cut the rail off and the strip exposed the pane and backdrop behind the
+  shifted panel while the finger dragged. `src/styles/layout.test.ts` holds the rule and
+  `e2e/mobile-sidebar.spec.ts` measures the covered strip during a drag and the swipe close.
+  <!-- 2026-12-21: "El sidebar en mobile se puede hacer un swipe para cerrarla. Si lo arrastro hacia la derecha aparece un espacio. Me gusta que haya un swipe para cerrar." -->
 
 - **Storage durability has no shell chrome.** `ensurePersistentStorage()` resolves asynchronously and its
   answer is the copy in Settings › Data & Storage; `Home` passes that signal through to the dialog and no header
@@ -143,8 +156,8 @@ already made, so a change extends them instead of picking its own.
   swap read as a jump. The canvas reserves the loaded app's single active empty pane: the same frame,
   the same `3rem` header height even with no tabs (a tab's own height plus the header's padding and
   edge), the centered `New note`, `Search notes` and `Settings` buttons (their labels keep the real
-  measures while hidden), and by
-  the collapsed shell's header the same `2rem` logo toggle; the status line says `Loading notes…`,
+  measures while hidden), the collapsed desktop shell's header carrying the same `2rem` logo toggle,
+  and stacked's fixed bottom-left mobile toggle ghost; the status line says `Loading notes…`,
   measured to the same 112.5px slot as `ready · 0 notes`. A small inline script in the shell applies the saved
   hint (layout, width, collapse, stacked flag, tab order, view and language) while the prerendered markup is
   parsed, before the first frame.
@@ -171,7 +184,8 @@ already made, so a change extends them instead of picking its own.
   and floating panel; pressing it returns to the base shell. The Devnote logo toggle is pinned fixed
   to the top-left corner (`.focus-logo`, `top`/`left` `0.5rem`, `z-index` 100) and mounted once in
   Focus mode: the open sidebar keeps its `2rem` `.panel-logo-spacer` slot and the pane header omits
-  its header toggle, so the logo stays at that corner even when the panel is collapsed. The earlier
+  its header toggle, so the logo stays at that corner even when the panel is collapsed. Stacked Focus
+  instead uses the bottom-left `.mobile-logo` toggle and drops the header spacer. The earlier
   `Notes right`, `Three panes` and `Notes on top` modes are retired: their saved hints fall back to
   the base shell.
   Why: Focus mode is a centered canvas view over the one shell, not a separate grid; closing the
@@ -248,7 +262,8 @@ already made, so a change extends them instead of picking its own.
   already uses. The Pinned view filters the same live list, and the status line stays in both. The two
   rows close the sidebar's gutter inset to `0.5rem`, the pane header's own, so the panel's chrome sits on
   the line of the note tabs and their close; the leading cluster and the list row pull back by `-0.5rem`
-  for their first controls. Settings is the cog glyph, the panel's close the `×`, and the
+  for their first controls, and both rows keep the same `0.5rem` inline-end inset, so the close and the
+  status line end on one line inside the panel's edge. Settings is the cog glyph, the panel's close the `×`, and the
   saved-workspaces selector sits as a `2rem` square in the top row beside Settings with the drawn
   `workspaces` icon whose menu lists the saved workspaces and `Save current view…` (opens
   Settings › Workspace). The two view controls and note search drag together to reorder the row; the
@@ -268,6 +283,7 @@ already made, so a change extends them instead of picking its own.
   <!-- 2026-12-13: "Tambien tenga pestañas. Pero van a ser de un solo icono. No se pueden cerrar con x pero si reordenar. Ahi van a ir a la izquierda un icono para ver el listado de notas otro de pinned. A la derecha justify between va a ir el settings solo icono." -->
   <!-- 2026-12-13: "Move el cerrar a la derecha del settings. Modifica el settings por un cog." / "Que las pestañas queden alineadas con las pestañas de notas y su cerrar" -->
   <!-- 2026-12-14: "Ahora new folder, pinned y list vayan en una jerarquia distinta al logo, settings y sidebar close" -->
+  <!-- 2026-12-21: "Fíjate este padding." (hex annotate, panel close in the stacked drawer) -->
   <!-- 2026-12-14: "ready · 3 notes va en la misma fila que los botones de ver lista, pinned o add folder. Los iconos a la izq y el texto a la derecha j between" -->
   <!-- 2026-12-16: "si hago boton derecho en el logo cuando el sidebar esta apagado ... El de workscape que vaya a la izqu de settings ... El de la busqueda de notas es draggeable como pinned. Solo cuando el sidebar este apagado" -->
   <!-- 2026-12-16: "que queden posicionados uno debajo del otro en vertical alineado al logo devnote" -->
