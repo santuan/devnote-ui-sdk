@@ -106,6 +106,29 @@ describe('tab measure', () => {
     expect(mark[2]).toContain('width: 0.875rem')
     expect(mark[2]).toContain('height: 0.875rem')
   })
+
+  test('the close control shows only on the active, hovered or focused tab', () => {
+    // Hidden from rest and from the hit test, but still measured: revealing it
+    // must never shift the strip.
+    const close = /(^|\n)\.pane-tab-close \{([\s\S]*?)\n\}/.exec(css)!
+    const reveal =
+      /\.pane-tab\[data-active\] \.pane-tab-close,\n\.pane-tab:focus-within \.pane-tab-close \{([\s\S]*?)\n\}/.exec(
+        css,
+      )
+    const hoverReveal =
+      /@media \(hover: hover\) and \(pointer: fine\) \{\n  \.pane-tab:hover \.pane-tab-close \{([\s\S]*?)\n  \}/.exec(
+        css,
+      )
+
+    expect(close[2]).toContain('opacity: 0')
+    expect(close[2]).toContain('pointer-events: none')
+    expect(reveal).not.toBeNull()
+    expect(reveal![1]).toContain('opacity: 1')
+    expect(reveal![1]).toContain('pointer-events: auto')
+    expect(hoverReveal).not.toBeNull()
+    expect(hoverReveal![1]).toContain('opacity: 1')
+    expect(hoverReveal![1]).toContain('pointer-events: auto')
+  })
 })
 
 describe('the new tab control', () => {

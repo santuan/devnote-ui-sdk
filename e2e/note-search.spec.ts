@@ -19,7 +19,8 @@ test('Control+P finds a note by title or body text and opens it', async ({ page 
   await persistedText(page, 'Simmer the tomatoes')
 
   // Closed notes are searchable too: close both tabs so the palette is what
-  // brings one back into a pane.
+  // brings one back into a pane. The inactive tab reveals its close on hover.
+  await page.getByTestId('pane-tab').first().hover()
   await page.getByTestId('close-tab').first().click()
   await page.getByTestId('close-tab').first().click()
   await expect(page.getByTestId('pane-tab')).toHaveCount(0)

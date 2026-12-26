@@ -1490,7 +1490,13 @@ body {
   background: none;
   color: inherit;
   cursor: pointer;
-  transition: color var(--duration-quick) var(--ease);
+  /* Hidden until the tab is active, hovered or focused, but it keeps its place
+     in the measure so revealing it never shifts the strip. */
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    color var(--duration-quick) var(--ease),
+    opacity var(--duration-quick) var(--ease);
 }
 
 /* The mark is drawn smaller than its button: the hit box stays at 1.25rem, so
@@ -1500,7 +1506,19 @@ body {
   height: 0.875rem;
 }
 
+/* The active tab always offers its close; keyboard focus reveals it too. */
+.pane-tab[data-active] .pane-tab-close,
+.pane-tab:focus-within .pane-tab-close {
+  opacity: 1;
+  pointer-events: auto;
+}
+
 @media (hover: hover) and (pointer: fine) {
+  .pane-tab:hover .pane-tab-close {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
   .pane-tab-close:hover,
   .pane-tab-name:hover {
     color: var(--ink);
